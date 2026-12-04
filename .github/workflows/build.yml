@@ -1,4 +1,4 @@
-name: Build SiKucing Stockity v3 APK
+name: Build SiKucing Stockity v3.1 APK
 
 on:
   push:
@@ -31,5 +31,5 @@ jobs:
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: SiKucingStockity-v3.0.0-debug
+          name: SiKucingStockity-v3.1.0-debug
           path: app/build/outputs/apk/debug/*.apk
