@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-<title>SiKucing Stockity v3.1</title>
+<title>SiKucing Stockity v3.1.1</title>
 <style>
   :root {
     --bg: #0b0f19; --card: #131b2e; --border: #23314d;
@@ -133,7 +133,7 @@
 
 <div class="hud-top">
   <div class="hud-title">
-    <span>🐱 SiKucing v3.1</span>
+    <span>🐱 SiKucing v3.1.1</span>
     <span class="pill" id="feedStatus">Feed: Menunggu 🔴</span>
   </div>
   <div class="sheet-btns">
@@ -620,9 +620,23 @@
     document.getElementById('adminSyncStatus').innerText = `✅ Kuota Member diset ke ${memberDemoCap}x & JSON disalin ke clipboard.`;
   }
 
-  async function applyAndSyncAdminCap() {
+  let pendingSyncCap = 18;
+  window.onAdminGithubSyncResult = function(ok, msgB64) {
+    const statusEl = document.getElementById('adminSyncStatus');
+    let msg = "";
+    try { msg = decodeURIComponent(escape(atob(msgB64))); } catch (e) { msg = "Selesai"; }
+    if (ok) {
+      statusEl.innerText = `✅ ${msg}`;
+      addLog(`👑 Admin sync GitHub: Kuota Demo Member = ${pendingSyncCap} transaksi.`);
+    } else {
+      statusEl.innerText = `⚠️ Tersimpan lokal (${pendingSyncCap}x), tapi sync GitHub gagal: ${msg}`;
+    }
+  };
+
+  function applyAndSyncAdminCap() {
     if (!isAdminUser) return;
     onAdminDemoCapChange();
+    pendingSyncCap = memberDemoCap;
     const statusEl = document.getElementById('adminSyncStatus');
     const token = (document.getElementById('cfgGithubToken').value || '').trim();
     const updatedContent = buildUpdatedWhitelistJson();
@@ -634,32 +648,8 @@
     }
 
     statusEl.innerText = "⏳ Menyinkronkan batas kuota ke GitHub whitelist.json...";
-    try {
-      const getResp = await fetch(GITHUB_API_WHITELIST, {
-        headers: { "Authorization": `Bearer ${token}`, "Accept": "application/vnd.github+json" }
-      });
-      if (!getResp.ok) throw new Error("HTTP " + getResp.status);
-      const fileMeta = await getResp.json();
-      const b64 = btoa(unescape(encodeURIComponent(updatedContent)));
-
-      const putResp = await fetch(GITHUB_API_WHITELIST, {
-        method: "PUT",
-        headers: {
-          "Authorization": `Bearer ${token}`,
-          "Accept": "application/vnd.github+json",
-          "Content-Type": "application/json"
-        },
-        body: JSON.stringify({
-          message: `Update member demo quota to ${memberDemoCap} via Admin HUD`,
-          content: b64,
-          sha: fileMeta.sha
-        })
-      });
-      if (!putResp.ok) throw new Error("Gagal commit (" + putResp.status + ")");
-      statusEl.innerText = `✅ Berhasil! Kuota Demo Member (${memberDemoCap}x) sudah live di GitHub untuk semua member.`;
-      addLog(`👑 Admin sync GitHub: Kuota Demo Member = ${memberDemoCap} transaksi.`);
-    } catch (e) {
-      statusEl.innerText = `⚠️ Tersimpan lokal (${memberDemoCap}x), tapi sync GitHub gagal: ${e.message}`;
+    if (window.AndroidUI && AndroidUI.syncGithubWhitelist) {
+      AndroidUI.syncGithubWhitelist(token, updatedContent, `Update member demo quota to ${memberDemoCap} via Admin HUD`);
     }
   }
 
@@ -706,67 +696,99 @@
     }
   }
 
-  async function verifyLicense(manualClick) {
+  let pendingVerifyManual = false;
+  let pendingVerifyResolve = null;
+
+  function processWhitelistPayload(data, manualClick) {
+    const emailIn = (document.getElementById('licEmail').value || '').trim().toLowerCase();
+    const idIn = (document.getElementById('licId').value || '').trim();
+
+    cachedWhitelistObj = data;
+    if (data.ib_link) ibRegisterUrl = data.ib_link;
+    if (typeof data.demo_max_trades === 'number') {
+      memberDemoCap = clampMemberDemoCap(data.demo_max_trades);
+    }
+
+    const members = Array.isArray(data.members) ? data.members : [];
+    const match = members.find(m =>
+      String(m.id || '').trim() === idIn &&
+      String(m.email || '').trim().toLowerCase() === emailIn
+    );
+
+    if (!match) {
+      updateLicenseUI(false, `❌ Email / ID (${idIn}) belum terdaftar di referral IB Stockity (${data.contact || '@SiKucingAdmST'}).`);
+      return false;
+    }
+
+    if (match.exp) {
+      const expDate = new Date(match.exp + "T23:59:59");
+      if (!isNaN(expDate.getTime()) && new Date() > expDate) {
+        updateLicenseUI(false, `⚠️ Masa aktif lisensi ID ${idIn} habis pada ${match.exp}.`);
+        return false;
+      }
+    }
+
+    if (detectedBrokerUid && detectedBrokerUid !== idIn) {
+      updateLicenseUI(false, `⚠️ ID akun Stockity (${detectedBrokerUid}) berbeda dengan ID lisensi (${idIn})!`);
+      return false;
+    }
+
+    const roleStr = String(match.role || '').toLowerCase();
+    const nameStr = String(match.name || '').toLowerCase();
+    isAdminUser = (roleStr === 'admin') || nameStr.includes('admin') || (idIn === ADMIN_MASTER_ID);
+
+    const labelName = match.name ? ` (${match.name})` : "";
+    const roleTag = isAdminUser ? "👑 ADMIN UNLIMITED DEMO" : `Member (Demo Max ${memberDemoCap}x)`;
+    updateLicenseUI(true, `✅ ${roleTag} | ID ${idIn}${labelName}`);
+    if (manualClick) addLog(`🔑 Login ${isAdminUser ? 'Admin (Demo Tanpa Batas)' : 'Member'} aktif: ID ${idIn}`);
+    return true;
+  }
+
+  window.onWhitelistLoadedB64 = function(b64) {
+    let ok = false;
+    try {
+      const jsonStr = decodeURIComponent(escape(atob(b64)));
+      const data = JSON.parse(jsonStr);
+      ok = processWhitelistPayload(data, pendingVerifyManual);
+    } catch (e) {
+      updateLicenseUI(false, "⚠️ Format data lisensi tidak valid. Coba tekan Verifikasi lagi.");
+    }
+    if (pendingVerifyResolve) {
+      const resFn = pendingVerifyResolve;
+      pendingVerifyResolve = null;
+      resFn(ok);
+    }
+  };
+
+  function verifyLicense(manualClick) {
     const emailIn = (document.getElementById('licEmail').value || '').trim().toLowerCase();
     const idIn = (document.getElementById('licId').value || '').trim();
     saveAllConfig();
 
     if (!emailIn || !idIn) {
       updateLicenseUI(false, "Masukkan Email & ID Akun Stockity yang terdaftar di jaringan IB.");
-      return false;
+      return Promise.resolve(false);
     }
 
     if (manualClick) {
       document.getElementById('licInfoText').innerText = "⏳ Memeriksa keanggotaan IB Stockity...";
     }
 
-    try {
-      const resp = await fetch(`${WHITELIST_URL}?t=${Date.now()}`, { cache: "no-store" });
-      if (!resp.ok) throw new Error("Gagal memuat whitelist");
-      const data = await resp.json();
-      cachedWhitelistObj = data;
-      if (data.ib_link) ibRegisterUrl = data.ib_link;
-      if (typeof data.demo_max_trades === 'number') {
-        memberDemoCap = clampMemberDemoCap(data.demo_max_trades);
-      }
-
-      const members = Array.isArray(data.members) ? data.members : [];
-      const match = members.find(m =>
-        String(m.id || '').trim() === idIn &&
-        String(m.email || '').trim().toLowerCase() === emailIn
-      );
-
-      if (!match) {
-        updateLicenseUI(false, `❌ Email / ID (${idIn}) belum terdaftar di referral IB Stockity (${data.contact || '@SiKucingAdmST'}).`);
-        return false;
-      }
-
-      if (match.exp) {
-        const expDate = new Date(match.exp + "T23:59:59");
-        if (!isNaN(expDate.getTime()) && new Date() > expDate) {
-          updateLicenseUI(false, `⚠️ Masa aktif lisensi ID ${idIn} habis pada ${match.exp}.`);
-          return false;
-        }
-      }
-
-      if (detectedBrokerUid && detectedBrokerUid !== idIn) {
-        updateLicenseUI(false, `⚠️ ID akun Stockity (${detectedBrokerUid}) berbeda dengan ID lisensi (${idIn})!`);
-        return false;
-      }
-
-      const roleStr = String(match.role || '').toLowerCase();
-      const nameStr = String(match.name || '').toLowerCase();
-      isAdminUser = (roleStr === 'admin') || nameStr.includes('admin') || (idIn === ADMIN_MASTER_ID);
-
-      const labelName = match.name ? ` (${match.name})` : "";
-      const roleTag = isAdminUser ? "👑 ADMIN UNLIMITED DEMO" : `Member (Demo Max ${memberDemoCap}x)`;
-      updateLicenseUI(true, `✅ ${roleTag} | ID ${idIn}${labelName}`);
-      if (manualClick) addLog(`🔑 Login ${isAdminUser ? 'Admin (Demo Tanpa Batas)' : 'Member'} aktif: ID ${idIn}`);
-      return true;
-    } catch (e) {
-      updateLicenseUI(false, "⚠️ Gagal terhubung ke server lisensi. Periksa koneksi internet.");
-      return false;
+    pendingVerifyManual = !!manualClick;
+    if (window.AndroidUI && AndroidUI.requestWhitelistAsync) {
+      return new Promise(resolve => {
+        pendingVerifyResolve = resolve;
+        AndroidUI.requestWhitelistAsync();
+      });
     }
+
+    return fetch(`${WHITELIST_URL}?t=${Date.now()}`, { cache: "no-store" })
+      .then(r => r.json())
+      .then(data => processWhitelistPayload(data, manualClick))
+      .catch(() => {
+        updateLicenseUI(false, "⚠️ Gagal terhubung ke server lisensi. Periksa koneksi internet.");
+        return false;
+      });
   }
 
   function logoutLicense() {
@@ -1269,7 +1291,7 @@
     document.getElementById('miniPnl').innerText = formatMoney(0, false);
     updateMartiPreview();
     updatePresetUI();
-    addLog(`🚀 SiKucing v3.1 mulai berburu [${accTag}] | Modal: ${formatMoney(sessionBaseStake, false)}`);
+    addLog(`🚀 SiKucing v3.1.1 mulai berburu [${accTag}] | Modal: ${formatMoney(sessionBaseStake, false)}`);
     if (window.AndroidUI) AndroidUI.setServiceState(true, `Memantau Stockity [${accTag}]...`);
     saveAllConfig();
   }

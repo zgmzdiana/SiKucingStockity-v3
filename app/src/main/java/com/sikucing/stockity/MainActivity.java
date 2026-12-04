@@ -15,6 +15,7 @@ import android.net.http.SslError;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.Message;
+import android.util.Base64;
 import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.View;
@@ -39,8 +40,16 @@ import androidx.core.app.ActivityCompat;
 import androidx.core.content.ContextCompat;
 import androidx.webkit.WebSettingsCompat;
 import androidx.webkit.WebViewFeature;
+import java.io.BufferedReader;
+import java.io.InputStream;
+import java.io.InputStreamReader;
+import java.io.OutputStream;
+import java.net.HttpURLConnection;
+import java.net.URL;
+import java.nio.charset.StandardCharsets;
 import java.util.Collections;
 import java.util.Locale;
+import org.json.JSONObject;
 
 public class MainActivity extends AppCompatActivity {
     private WebView brokerWebView;
@@ -51,6 +60,15 @@ public class MainActivity extends AppCompatActivity {
     private Button btnSheetToggle;
     private SharedPreferences prefs;
     private String currentSheetMode = "half";
+
+    private static final String DEFAULT_WHITELIST_FALLBACK =
+            "{\"ib_link\":\"https://stockity-invitefriend.com/auth?invite_code401e0dd8303e9c80f2b5623e959ba060#SignUp\"," +
+            "\"contact\":\"@SiKucingAdmST\"," +
+            "\"demo_max_trades\":18," +
+            "\"members\":[" +
+            "{\"id\":\"184282919\",\"email\":\"aldieyana42@gmail.com\",\"name\":\"Aldiyana (Admin)\",\"role\":\"admin\",\"exp\":\"2099-12-31\"}," +
+            "{\"id\":\"87654321\",\"email\":\"member1@gmail.com\",\"name\":\"Member Stockity 1\",\"role\":\"member\",\"exp\":\"2026-12-31\"}" +
+            "]}";
 
     @SuppressLint("SetJavaScriptEnabled")
     @Override
@@ -345,15 +363,91 @@ public class MainActivity extends AppCompatActivity {
         brokerWebView.loadUrl("https://stockity.id/");
     }
 
-    @SuppressLint("SetJavaScriptEnabled")
+    @SuppressLint({"SetJavaScriptEnabled", "AllowUniversalAccessFromFileURLs"})
     private void setupUiWebView() {
         WebSettings ws = uiWebView.getSettings();
         ws.setJavaScriptEnabled(true);
         ws.setDomStorageEnabled(true);
+        ws.setAllowFileAccess(true);
+        try {
+            ws.setAllowFileAccessFromFileURLs(true);
+            ws.setAllowUniversalAccessFromFileURLs(true);
+        } catch (Throwable ignored) {}
         uiWebView.addJavascriptInterface(new UiBridge(), "AndroidUI");
         uiWebView.setWebChromeClient(new WebChromeClient());
         uiWebView.setWebViewClient(new WebViewClient());
         uiWebView.loadUrl("file:///android_asset/ui.html");
+    }
+
+    private String httpGetPlain(String urlStr, String acceptHeader) throws Exception {
+        HttpURLConnection conn = (HttpURLConnection) new URL(urlStr).openConnection();
+        conn.setRequestMethod("GET");
+        conn.setConnectTimeout(7000);
+        conn.setReadTimeout(7000);
+        conn.setUseCaches(false);
+        conn.setRequestProperty("User-Agent", "SiKucingStockity-Android/3.1.1");
+        conn.setRequestProperty("Cache-Control", "no-cache");
+        if (acceptHeader != null) {
+            conn.setRequestProperty("Accept", acceptHeader);
+        }
+        int code = conn.getResponseCode();
+        if (code < 200 || code >= 300) {
+            conn.disconnect();
+            throw new Exception("HTTP " + code);
+        }
+        BufferedReader br = new BufferedReader(new InputStreamReader(conn.getInputStream(), StandardCharsets.UTF_8));
+        StringBuilder sb = new StringBuilder();
+        String line;
+        while ((line = br.readLine()) != null) {
+            sb.append(line).append('\n');
+        }
+        br.close();
+        conn.disconnect();
+        return sb.toString();
+    }
+
+    private String resolveWhitelistFromMirrors() {
+        long ts = System.currentTimeMillis();
+        String[] rawMirrors = new String[]{
+                "https://raw.githubusercontent.com/zgmzdiana/SiKucingStockity-APK/main/whitelist.json?t=" + ts,
+                "https://cdn.jsdelivr.net/gh/zgmzdiana/SiKucingStockity-APK@main/whitelist.json?t=" + ts
+        };
+        for (String url : rawMirrors) {
+            try {
+                String body = httpGetPlain(url, "application/json, text/plain, */*");
+                JSONObject obj = new JSONObject(body);
+                if (obj.has("members")) {
+                    prefs.edit().putString("cached_whitelist_json", body).apply();
+                    return body;
+                }
+            } catch (Exception ignored) {}
+        }
+
+        // Mirror 3: GitHub REST Contents API (works even when raw.githubusercontent.com is DNS-blocked)
+        try {
+            String apiResp = httpGetPlain(
+                    "https://api.github.com/repos/zgmzdiana/SiKucingStockity-APK/contents/whitelist.json",
+                    "application/vnd.github+json"
+            );
+            JSONObject meta = new JSONObject(apiResp);
+            String b64 = meta.optString("content", "").replaceAll("\\s+", "");
+            if (!b64.isEmpty()) {
+                byte[] decoded = Base64.decode(b64, Base64.DEFAULT);
+                String decodedJson = new String(decoded, StandardCharsets.UTF_8);
+                JSONObject obj = new JSONObject(decodedJson);
+                if (obj.has("members")) {
+                    prefs.edit().putString("cached_whitelist_json", decodedJson).apply();
+                    return decodedJson;
+                }
+            }
+        } catch (Exception ignored) {}
+
+        // Mirror 4: Local cached whitelist or built-in fallback if ISP blocks all GitHub hosts
+        String cached = prefs.getString("cached_whitelist_json", "");
+        if (cached != null && cached.contains("\"members\"")) {
+            return cached;
+        }
+        return DEFAULT_WHITELIST_FALLBACK;
     }
 
     private void injectEarlyNetworkHook() {
@@ -896,6 +990,75 @@ public class MainActivity extends AppCompatActivity {
     }
 
     public class UiBridge {
+        @JavascriptInterface
+        public void requestWhitelistAsync() {
+            new Thread(() -> {
+                final String jsonPayload = resolveWhitelistFromMirrors();
+                final String b64 = Base64.encodeToString(jsonPayload.getBytes(StandardCharsets.UTF_8), Base64.NO_WRAP);
+                runOnUiThread(() -> uiWebView.evaluateJavascript(
+                        "if(window.onWhitelistLoadedB64) window.onWhitelistLoadedB64('" + b64 + "');", null));
+            }).start();
+        }
+
+        @JavascriptInterface
+        public void syncGithubWhitelist(String token, String contentJson, String commitMessage) {
+            new Thread(() -> {
+                boolean ok = false;
+                String msg;
+                try {
+                    String apiUrl = "https://api.github.com/repos/zgmzdiana/SiKucingStockity-APK/contents/whitelist.json";
+                    String metaStr = httpGetPlain(apiUrl, "application/vnd.github+json");
+                    JSONObject meta = new JSONObject(metaStr);
+                    String sha = meta.getString("sha");
+
+                    JSONObject bodyObj = new JSONObject();
+                    bodyObj.put("message", commitMessage);
+                    bodyObj.put("content", Base64.encodeToString(contentJson.getBytes(StandardCharsets.UTF_8), Base64.NO_WRAP));
+                    bodyObj.put("sha", sha);
+
+                    HttpURLConnection putConn = (HttpURLConnection) new URL(apiUrl).openConnection();
+                    putConn.setRequestMethod("PUT");
+                    putConn.setConnectTimeout(10000);
+                    putConn.setReadTimeout(10000);
+                    putConn.setDoOutput(true);
+                    putConn.setRequestProperty("Authorization", "Bearer " + token);
+                    putConn.setRequestProperty("Accept", "application/vnd.github+json");
+                    putConn.setRequestProperty("Content-Type", "application/json; charset=UTF-8");
+                    putConn.setRequestProperty("User-Agent", "SiKucingStockity-Android/3.1.1");
+
+                    byte[] payloadBytes = bodyObj.toString().getBytes(StandardCharsets.UTF_8);
+                    try (OutputStream os = putConn.getOutputStream()) {
+                        os.write(payloadBytes);
+                    }
+
+                    int respCode = putConn.getResponseCode();
+                    if (respCode >= 200 && respCode < 300) {
+                        prefs.edit().putString("cached_whitelist_json", contentJson).apply();
+                        ok = true;
+                        msg = "Berhasil! Kuota Demo Member sudah live di GitHub untuk semua member.";
+                    } else {
+                        InputStream errStream = putConn.getErrorStream();
+                        String errTxt = "";
+                        if (errStream != null) {
+                            BufferedReader br = new BufferedReader(new InputStreamReader(errStream, StandardCharsets.UTF_8));
+                            String l;
+                            while ((l = br.readLine()) != null) errTxt += l;
+                            br.close();
+                        }
+                        msg = "Gagal commit HTTP " + respCode + (errTxt.isEmpty() ? "" : ": " + errTxt);
+                    }
+                    putConn.disconnect();
+                } catch (Exception e) {
+                    msg = e.getMessage() != null ? e.getMessage() : "Error koneksi GitHub";
+                }
+
+                final boolean finalOk = ok;
+                final String finalMsgB64 = Base64.encodeToString(msg.getBytes(StandardCharsets.UTF_8), Base64.NO_WRAP);
+                runOnUiThread(() -> uiWebView.evaluateJavascript(
+                        "if(window.onAdminGithubSyncResult) window.onAdminGithubSyncResult(" + finalOk + ", '" + finalMsgB64 + "');", null));
+            }).start();
+        }
+
         @JavascriptInterface
         public void setSheetMode(String mode) {
             runOnUiThread(() -> applySheetMode(mode));
