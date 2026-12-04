@@ -1,0 +1,35 @@
+name: Build SiKucing Stockity v3 APK
+
+on:
+  push:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+          cache: 'gradle'
+
+      - name: Install Gradle 8.5
+        run: |
+          curl -sSL https://services.gradle.org/distributions/gradle-8.5-bin.zip -o /tmp/gradle.zip
+          unzip -q /tmp/gradle.zip -d /tmp
+          chmod +x /tmp/gradle-8.5/bin/gradle
+
+      - name: Build Debug APK
+        run: /tmp/gradle-8.5/bin/gradle assembleDebug --no-daemon
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: SiKucingStockity-v3.0.0-debug
+          path: app/build/outputs/apk/debug/*.apk
