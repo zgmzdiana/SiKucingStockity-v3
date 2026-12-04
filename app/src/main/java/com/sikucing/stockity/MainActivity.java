@@ -2,6 +2,9 @@ package com.sikucing.stockity;
 
 import android.Manifest;
 import android.annotation.SuppressLint;
+import android.content.ClipData;
+import android.content.ClipboardManager;
+import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
@@ -47,7 +50,7 @@ public class MainActivity extends AppCompatActivity {
     private Button btnNavFwd;
     private Button btnSheetToggle;
     private SharedPreferences prefs;
-    private String currentSheetMode = "half"; // "mini" | "half" | "full"
+    private String currentSheetMode = "half";
 
     @SuppressLint("SetJavaScriptEnabled")
     @Override
@@ -68,7 +71,6 @@ public class MainActivity extends AppCompatActivity {
         FrameLayout root = new FrameLayout(this);
         root.setBackgroundColor(Color.parseColor("#0B0F19"));
 
-        // Layer 1 (Always Visible, Never Hidden/Paused): Stockity WebView + Compact Top/Bottom Nav
         LinearLayout brokerLayout = new LinearLayout(this);
         brokerLayout.setOrientation(LinearLayout.VERTICAL);
 
@@ -83,7 +85,6 @@ public class MainActivity extends AppCompatActivity {
         root.addView(brokerLayout, new FrameLayout.LayoutParams(
                 FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
 
-        // Layer 2 (Bottom-Anchored Translucent Overlay Sheet): SiKucing Bot HUD
         overlayContainer = new FrameLayout(this);
         GradientDrawable sheetBg = new GradientDrawable();
         sheetBg.setColor(Color.parseColor("#F50B0F19"));
@@ -213,7 +214,6 @@ public class MainActivity extends AppCompatActivity {
             targetH = dp(112);
             if (btnSheetToggle != null) btnSheetToggle.setText("🐱 HUD: Mini");
         } else if ("full".equals(mode)) {
-            // Keep top 12% exposed so Chromium NEVER throttles or freezes Stockity's canvas/WebSocket!
             targetH = (int) (totalH * 0.86f);
             if (btnSheetToggle != null) btnSheetToggle.setText("🐱 HUD: Full");
         } else {
@@ -356,11 +356,10 @@ public class MainActivity extends AppCompatActivity {
         uiWebView.loadUrl("file:///android_asset/ui.html");
     }
 
-    // Intercept Stockity WebSocket & Fetch API frames at page start without breaking native prototypes
     private void injectEarlyNetworkHook() {
         String netJs = "(() => {" +
-                "  if (window.__skNetHookV3) return;" +
-                "  window.__skNetHookV3 = true;" +
+                "  if (window.__skNetHookV31) return;" +
+                "  window.__skNetHookV31 = true;" +
                 "  window.__skWsState = {" +
                 "    connected: false," +
                 "    price: 0," +
@@ -371,13 +370,33 @@ public class MainActivity extends AppCompatActivity {
                 "    realBal: -1," +
                 "    currency: ''" +
                 "  };" +
+                "  function normNetBalance(rawVal, curr) {" +
+                "    if (typeof rawVal !== 'number' || rawVal < 0) return -1;" +
+                "    const c = (curr || window.__skWsState.currency || 'IDR').toUpperCase();" +
+                "    if ((c === 'IDR' || c === 'VND' || c === 'JPY' || c === 'KRW') && Number.isInteger(rawVal) && rawVal >= 100000) {" +
+                "      return rawVal / 100;" +
+                "    }" +
+                "    return rawVal;" +
+                "  }" +
                 "  function inspectPayload(obj, depth) {" +
-                "    if (!obj || depth > 6) return;" +
+                "    if (!obj || depth > 7) return;" +
                 "    if (Array.isArray(obj)) {" +
+                "      if (obj.length >= 2 && typeof obj[0] === 'string' && typeof obj[1] === 'number' && obj[1] > 0.00001 && obj[1] < 10000000) {" +
+                "        const sArr = String(obj[1]);" +
+                "        if (sArr.includes('.')) {" +
+                "          window.__skWsState.price = obj[1];" +
+                "          window.__skWsState.digits = Math.min(10, Math.max(1, sArr.split('.')[1].length));" +
+                "          window.__skWsState.priceTime = Date.now();" +
+                "          if (obj[0].length >= 2 && obj[0].length <= 24) window.__skWsState.ric = obj[0].toUpperCase();" +
+                "        }" +
+                "      }" +
                 "      for (let i = 0; i < obj.length; i++) inspectPayload(obj[i], depth + 1);" +
                 "      return;" +
                 "    }" +
                 "    if (typeof obj === 'object') {" +
+                "      if (typeof obj.currency === 'string' && /^[A-Z]{3}$/.test(obj.currency)) {" +
+                "        window.__skWsState.currency = obj.currency;" +
+                "      }" +
                 "      const cand = obj.rate ?? obj.price ?? obj.quote ?? obj.bid ?? obj.ask ?? obj.close ?? obj.val;" +
                 "      if (typeof cand === 'number' && cand > 0.00001 && cand < 10000000) {" +
                 "        const s = String(cand);" +
@@ -391,18 +410,27 @@ public class MainActivity extends AppCompatActivity {
                 "          }" +
                 "        }" +
                 "      }" +
-                "      if (typeof obj.demo_balance === 'number') window.__skWsState.demoBal = obj.demo_balance;" +
-                "      if (typeof obj.real_balance === 'number') window.__skWsState.realBal = obj.real_balance;" +
-                "      if (typeof obj.balance === 'number' && obj.balance >= 0 && obj.balance < 1e13) {" +
-                "        if (obj.is_demo === true || obj.type === 'demo') window.__skWsState.demoBal = obj.balance;" +
-                "        else if (obj.is_demo === false || obj.type === 'real') window.__skWsState.realBal = obj.balance;" +
-                "      }" +
-                "      if (typeof obj.currency === 'string' && /^[A-Z]{3}$/.test(obj.currency)) {" +
-                "        window.__skWsState.currency = obj.currency;" +
+                "      if (typeof obj.demo_balance === 'number') window.__skWsState.demoBal = normNetBalance(obj.demo_balance, obj.currency);" +
+                "      if (typeof obj.real_balance === 'number') window.__skWsState.realBal = normNetBalance(obj.real_balance, obj.currency);" +
+                "      if (typeof obj.balance === 'number' && obj.balance >= 0 && obj.balance < 1e14) {" +
+                "        const nb = normNetBalance(obj.balance, obj.currency);" +
+                "        if (obj.is_demo === true || obj.type === 'demo' || obj.account_type === 'demo') window.__skWsState.demoBal = nb;" +
+                "        else if (obj.is_demo === false || obj.type === 'real' || obj.account_type === 'real') window.__skWsState.realBal = nb;" +
                 "      }" +
                 "      for (const k in obj) {" +
                 "        if (Object.prototype.hasOwnProperty.call(obj, k)) inspectPayload(obj[k], depth + 1);" +
                 "      }" +
+                "    }" +
+                "  }" +
+                "  function tryParseText(raw) {" +
+                "    if (typeof raw !== 'string' || raw.length < 2) return;" +
+                "    const idxObj = raw.indexOf('{');" +
+                "    const idxArr = raw.indexOf('[');" +
+                "    let start = -1;" +
+                "    if (idxObj >= 0 && idxArr >= 0) start = Math.min(idxObj, idxArr);" +
+                "    else start = Math.max(idxObj, idxArr);" +
+                "    if (start >= 0 && start <= 8) {" +
+                "      try { inspectPayload(JSON.parse(raw.slice(start)), 0); } catch (e) {}" +
                 "    }" +
                 "  }" +
                 "  const OrigWS = window.WebSocket;" +
@@ -414,8 +442,10 @@ public class MainActivity extends AppCompatActivity {
                 "        ws.addEventListener('message', (ev) => {" +
                 "          window.__skWsState.connected = true;" +
                 "          try {" +
-                "            if (typeof ev.data === 'string' && (ev.data.charCodeAt(0) === 123 || ev.data.charCodeAt(0) === 91)) {" +
-                "              inspectPayload(JSON.parse(ev.data), 0);" +
+                "            if (typeof ev.data === 'string') {" +
+                "              tryParseText(ev.data);" +
+                "            } else if (ev.data instanceof ArrayBuffer && typeof TextDecoder !== 'undefined') {" +
+                "              tryParseText(new TextDecoder('utf-8').decode(ev.data));" +
                 "            }" +
                 "          } catch (e) {}" +
                 "        });" +
@@ -429,10 +459,23 @@ public class MainActivity extends AppCompatActivity {
                 "      return origFetch.apply(this, args).then(resp => {" +
                 "        try {" +
                 "          const clone = resp.clone();" +
-                "          clone.json().then(j => inspectPayload(j, 0)).catch(() => {});" +
+                "          clone.text().then(t => tryParseText(t)).catch(() => {});" +
                 "        } catch (e) {}" +
                 "        return resp;" +
                 "      });" +
+                "    };" +
+                "  }" +
+                "  if (window.XMLHttpRequest) {" +
+                "    const origOpen = XMLHttpRequest.prototype.open;" +
+                "    XMLHttpRequest.prototype.open = function(...args) {" +
+                "      this.addEventListener('load', function() {" +
+                "        try {" +
+                "          if (!this.responseType || this.responseType === 'text') {" +
+                "            tryParseText(this.responseText);" +
+                "          }" +
+                "        } catch (e) {}" +
+                "      });" +
+                "      return origOpen.apply(this, args);" +
                 "    };" +
                 "  }" +
                 "})();";
@@ -442,10 +485,13 @@ public class MainActivity extends AppCompatActivity {
     private void injectStockityHook() {
         injectEarlyNetworkHook();
         String js = "(() => {" +
-                "  if (window.__skStockityV3Ready) return;" +
-                "  window.__skStockityV3Ready = true;" +
+                "  if (window.__skStockityV31Ready) return;" +
+                "  window.__skStockityV31Ready = true;" +
                 "  window.__skLastClick = 0;" +
                 "  window.__skCanvasHooked = false;" +
+                "  window.__skCanvasBestPrice = '';" +
+                "  window.__skCanvasBestDec = 0;" +
+                "  window.__skCanvasFrameTs = 0;" +
                 "  window.__skLastKnownBal = -1;" +
                 "  window.__skLastKnownCurr = 'IDR';" +
                 "  let lastSent = 0;" +
@@ -480,10 +526,23 @@ public class MainActivity extends AppCompatActivity {
                 "    window.__skCanvasHooked = true;" +
                 "    const origFill = CanvasRenderingContext2D.prototype.fillText;" +
                 "    CanvasRenderingContext2D.prototype.fillText = function(text, x, y, ...args) {" +
-                "      if (isTradingArea() && this.canvas && x > this.canvas.width * 0.62) {" +
-                "        const clean = parsePriceCandidate(String(text));" +
-                "        if (clean) { emitPriceTick(clean); }" +
-                "      }" +
+                "      try {" +
+                "        if (this.canvas && this.canvas.width > 220 && x > this.canvas.width * 0.68) {" +
+                "          const clean = parsePriceCandidate(String(text));" +
+                "          if (clean) {" +
+                "            const dec = clean.includes('.') ? clean.split('.')[1].length : 0;" +
+                "            const now = Date.now();" +
+                "            if (now - window.__skCanvasFrameTs > 70) {" +
+                "              window.__skCanvasFrameTs = now;" +
+                "              window.__skCanvasBestDec = dec;" +
+                "              window.__skCanvasBestPrice = clean;" +
+                "            } else if (dec >= window.__skCanvasBestDec) {" +
+                "              window.__skCanvasBestDec = dec;" +
+                "              window.__skCanvasBestPrice = clean;" +
+                "            }" +
+                "          }" +
+                "        }" +
+                "      } catch (e) {}" +
                 "      return origFill.call(this, text, x, y, ...args);" +
                 "    };" +
                 "  }" +
@@ -513,30 +572,32 @@ public class MainActivity extends AppCompatActivity {
                 "    return isNaN(v) ? -1 : v;" +
                 "  }" +
                 "  function extractCurrencyAndAmount(txt) {" +
-                "    if (!txt || txt.length > 65 || txt.includes('%') || txt.includes(':') || txt.includes('...')) return null;" +
-                "    const clean = txt.replace(/\\s+/g, ' ').trim();" +
+                "    if (!txt || txt.length > 80 || txt.includes('%') || txt.includes(':')) return null;" +
+                "    const clean = txt.replace(/[\\u00A0\\s]+/g, ' ').trim();" +
                 "    if (/\\b(?:FTT|OTC|IDX|VIP|EXP|Pendapatan|Profit|Stockens)\\b/i.test(clean)) return null;" +
                 "    const rules = [" +
-                "      { code: 'IDR', pre: /^(?:Rp\\.?|IDR)\\s*([\\d.,]+)$/i, post: /^([\\d.,]+)\\s*(?:Rp\\.?|IDR)$/i }," +
-                "      { code: 'BRL', pre: /^(?:R\\$|BRL)\\s*([\\d.,]+)$/i, post: /^([\\d.,]+)\\s*BRL$/i }," +
-                "      { code: 'MYR', pre: /^(?:RM|MYR)\\s*([\\d.,]+)$/i, post: /^([\\d.,]+)\\s*MYR$/i }," +
-                "      { code: 'INR', pre: /^(?:₹|Rs\\.?|INR)\\s*([\\d.,]+)$/i, post: /^([\\d.,]+)\\s*INR$/i }," +
-                "      { code: 'VND', pre: /^(?:₫|VND)\\s*([\\d.,]+)$/i, post: /^([\\d.,]+)\\s*(?:₫|VND)$/i }," +
-                "      { code: 'THB', pre: /^(?:฿|THB)\\s*([\\d.,]+)$/i, post: /^([\\d.,]+)\\s*(?:฿|THB)$/i }," +
-                "      { code: 'PHP', pre: /^(?:₱|PHP)\\s*([\\d.,]+)$/i, post: /^([\\d.,]+)\\s*(?:₱|PHP)$/i }," +
-                "      { code: 'NGN', pre: /^(?:₦|NGN)\\s*([\\d.,]+)$/i, post: /^([\\d.,]+)\\s*(?:₦|NGN)$/i }," +
-                "      { code: 'TRY', pre: /^(?:₺|TRY)\\s*([\\d.,]+)$/i, post: /^([\\d.,]+)\\s*(?:₺|TRY)$/i }," +
-                "      { code: 'EUR', pre: /^(?:€|EUR)\\s*([\\d.,]+)$/i, post: /^([\\d.,]+)\\s*(?:€|EUR)$/i }," +
-                "      { code: 'GBP', pre: /^(?:£|GBP)\\s*([\\d.,]+)$/i, post: /^([\\d.,]+)\\s*(?:£|GBP)$/i }," +
-                "      { code: 'JPY', pre: /^(?:¥|JPY)\\s*([\\d.,]+)$/i, post: /^([\\d.,]+)\\s*(?:¥|JPY)$/i }," +
-                "      { code: 'SGD', pre: /^(?:S\\$|SGD)\\s*([\\d.,]+)$/i, post: /^([\\d.,]+)\\s*SGD$/i }," +
-                "      { code: 'AUD', pre: /^(?:A\\$|AUD)\\s*([\\d.,]+)$/i, post: /^([\\d.,]+)\\s*AUD$/i }," +
-                "      { code: 'MXN', pre: /^(?:Mex\\$|MXN)\\s*([\\d.,]+)$/i, post: /^([\\d.,]+)\\s*MXN$/i }," +
-                "      { code: 'USD', pre: /^(?:US\\$|\\$|USD)\\s*([\\d.,]+)$/i, post: /^([\\d.,]+)\\s*(?:\\$|USD)$/i }" +
+                "      { code: 'IDR', re: /(?:Rp\\.?|IDR)\\s*([\\d.,]+)/i }," +
+                "      { code: 'BRL', re: /(?:R\\$|BRL)\\s*([\\d.,]+)/i }," +
+                "      { code: 'MYR', re: /(?:RM|MYR)\\s*([\\d.,]+)/i }," +
+                "      { code: 'INR', re: /(?:₹|Rs\\.?|INR)\\s*([\\d.,]+)/i }," +
+                "      { code: 'VND', re: /(?:₫|VND)\\s*([\\d.,]+)/i }," +
+                "      { code: 'THB', re: /(?:฿|THB)\\s*([\\d.,]+)/i }," +
+                "      { code: 'PHP', re: /(?:₱|PHP)\\s*([\\d.,]+)/i }," +
+                "      { code: 'NGN', re: /(?:₦|NGN)\\s*([\\d.,]+)/i }," +
+                "      { code: 'TRY', re: /(?:₺|TRY)\\s*([\\d.,]+)/i }," +
+                "      { code: 'EUR', re: /(?:€|EUR)\\s*([\\d.,]+)/i }," +
+                "      { code: 'GBP', re: /(?:£|GBP)\\s*([\\d.,]+)/i }," +
+                "      { code: 'JPY', re: /(?:¥|JPY)\\s*([\\d.,]+)/i }," +
+                "      { code: 'SGD', re: /(?:S\\$|SGD)\\s*([\\d.,]+)/i }," +
+                "      { code: 'AUD', re: /(?:A\\$|AUD)\\s*([\\d.,]+)/i }," +
+                "      { code: 'MXN', re: /(?:Mex\\$|MXN)\\s*([\\d.,]+)/i }," +
+                "      { code: 'USD', re: /(?:US\\$|\\$|USD)\\s*([\\d.,]+)/i }" +
                 "    ];" +
                 "    for (const r of rules) {" +
-                "      let m = clean.match(r.pre) || clean.match(r.post);" +
-                "      if (m) {" +
+                "      const m = clean.match(r.re);" +
+                "      if (m && m[1]) {" +
+                "        const rawDigits = m[1].replace(/[^\\d]/g, '');" +
+                "        if (!rawDigits) continue;" +
                 "        const v = parseSmartNum(m[1]);" +
                 "        if (v >= 0) return { currency: r.code, balance: v };" +
                 "      }" +
@@ -546,7 +607,7 @@ public class MainActivity extends AppCompatActivity {
                 "  function readAccountId() {" +
                 "    try {" +
                 "      const idEl = document.querySelector('[data-qa*=\"user-id\"], [data-qa*=\"account-id\"], [class*=\"user-id\"]');" +
-                "      if (idEl) { const m0 = (idEl.innerText || '').match(/(\\d{6,12})/); if (m0) return m0[1]; }" +
+                "      if (idEl) { const m0 = (idEl.textContent || '').match(/(\\d{6,12})/); if (m0) return m0[1]; }" +
                 "      for (let i = 0; i < localStorage.length; i++) {" +
                 "        const val = localStorage.getItem(localStorage.key(i)) || '';" +
                 "        const m1 = val.match(/\"(?:user_id|uid|wallet_id|id)\"\\s*:\\s*\"?(\\d{6,12})\"?/i);" +
@@ -564,21 +625,6 @@ public class MainActivity extends AppCompatActivity {
                 "    let accType = 'UNKNOWN';" +
                 "    let currency = window.__skLastKnownCurr || 'IDR';" +
                 "    let balance = -1;" +
-                "    const topEls = document.querySelectorAll('header div, header span, header button, [data-qa*=\"account\"], [data-qa*=\"balance\"]');" +
-                "    for (const el of topEls) {" +
-                "      const r = el.getBoundingClientRect();" +
-                "      if (r.width === 0 || r.top > 110) continue;" +
-                "      const txt = (el.textContent || '').trim();" +
-                "      const low = txt.toLowerCase();" +
-                "      if (low.length < 40) {" +
-                "        if (/\\bdemo\\b/.test(low)) accType = 'DEMO';" +
-                "        else if (/\\b(?:riil|real)\\b/.test(low)) accType = 'REAL';" +
-                "      }" +
-                "      if (balance < 0) {" +
-                "        const p = extractCurrencyAndAmount(txt);" +
-                "        if (p) { balance = p.balance; currency = p.currency; }" +
-                "      }" +
-                "    }" +
                 "    const radios = document.querySelectorAll('input[type=\"radio\"]:checked, [aria-checked=\"true\"]');" +
                 "    for (const rd of radios) {" +
                 "      const row = rd.closest('div, label, li');" +
@@ -594,12 +640,31 @@ public class MainActivity extends AppCompatActivity {
                 "        }" +
                 "      }" +
                 "    }" +
+                "    const allTop = document.querySelectorAll('header *, [data-qa*=\"account\"] *, [data-qa*=\"balance\"] *, div, span, b, strong, p, button');" +
+                "    for (const el of allTop) {" +
+                "      const r = el.getBoundingClientRect();" +
+                "      if (r.width === 0 || r.top < 0 || r.top > 125) continue;" +
+                "      const txt = (el.textContent || '').trim();" +
+                "      if (!txt || txt.length > 80) continue;" +
+                "      const low = txt.toLowerCase();" +
+                "      if (accType === 'UNKNOWN' && low.length < 45) {" +
+                "        if (/\\bdemo\\b/.test(low)) accType = 'DEMO';" +
+                "        else if (/\\b(?:riil|real)\\b/.test(low)) accType = 'REAL';" +
+                "      }" +
+                "      if (balance < 0 && el.children.length <= 1) {" +
+                "        const p = extractCurrencyAndAmount(txt);" +
+                "        if (p) { balance = p.balance; currency = p.currency; }" +
+                "      }" +
+                "    }" +
                 "    const st = window.__skWsState;" +
                 "    if (st) {" +
                 "      if (st.currency) currency = st.currency;" +
-                "      if (accType === 'DEMO' && st.demoBal >= 0) balance = st.demoBal;" +
-                "      else if (accType === 'REAL' && st.realBal >= 0) balance = st.realBal;" +
-                "      else if (balance < 0 && st.demoBal >= 0) { balance = st.demoBal; if (accType === 'UNKNOWN') accType = 'DEMO'; }" +
+                "      if (balance < 0) {" +
+                "        if (accType === 'DEMO' && st.demoBal >= 0) balance = st.demoBal;" +
+                "        else if (accType === 'REAL' && st.realBal >= 0) balance = st.realBal;" +
+                "        else if (st.demoBal >= 0) { balance = st.demoBal; if (accType === 'UNKNOWN') accType = 'DEMO'; }" +
+                "        else if (st.realBal >= 0) { balance = st.realBal; if (accType === 'UNKNOWN') accType = 'REAL'; }" +
+                "      }" +
                 "    }" +
                 "    if (balance >= 0) {" +
                 "      window.__skLastKnownBal = balance;" +
@@ -627,7 +692,6 @@ public class MainActivity extends AppCompatActivity {
                 "  }" +
                 "  function findTradeButtons() {" +
                 "    const winH = window.innerHeight || 800;" +
-                "    const winW = window.innerWidth || 360;" +
                 "    let upBtn = document.querySelector('[data-qa=\"deal-button-up\"], [data-qa=\"trade-button-up\"], [class*=\"button-up\"], [class*=\"btn-call\"]');" +
                 "    let downBtn = document.querySelector('[data-qa=\"deal-button-down\"], [data-qa=\"trade-button-down\"], [class*=\"button-down\"], [class*=\"btn-put\"]');" +
                 "    if (upBtn && upBtn.getBoundingClientRect().width < 30) upBtn = null;" +
@@ -703,11 +767,11 @@ public class MainActivity extends AppCompatActivity {
                 "  function readPairAndPayout() {" +
                 "    let pair = (window.__skWsState && window.__skWsState.ric) ? window.__skWsState.ric : 'CRYPTO IDX';" +
                 "    let payout = 82;" +
-                "    const topNodes = document.querySelectorAll('header button, header div, header span, [data-qa*=\"asset\"]');" +
+                "    const topNodes = document.querySelectorAll('header button, header div, header span, [data-qa*=\"asset\"], div, span');" +
                 "    for (const el of topNodes) {" +
                 "      const r = el.getBoundingClientRect();" +
-                "      if (r.width === 0 || r.top > 120) continue;" +
-                "      const raw = (el.innerText || '').trim();" +
+                "      if (r.width === 0 || r.top > 150) continue;" +
+                "      const raw = (el.textContent || '').replace(/\\s+/g, ' ').trim();" +
                 "      const m = raw.match(/^([A-Za-z0-9\\/\\-\\s]{3,24})\\s+([6789]\\d)%$/);" +
                 "      if (m) {" +
                 "        pair = m[1].trim().toUpperCase();" +
@@ -737,8 +801,12 @@ public class MainActivity extends AppCompatActivity {
                 "    ensureCanvasHook();" +
                 "    const now = Date.now();" +
                 "    const st = window.__skWsState;" +
-                "    if (st && st.price > 0 && (now - st.priceTime) < 4000) {" +
+                "    if (st && st.price > 0 && (now - st.priceTime) < 3500) {" +
                 "      emitPriceTick(st.price.toFixed(st.digits), st.digits);" +
+                "      return;" +
+                "    }" +
+                "    if (window.__skCanvasBestPrice && (now - window.__skCanvasFrameTs) < 2500) {" +
+                "      emitPriceTick(window.__skCanvasBestPrice, window.__skCanvasBestDec);" +
                 "      return;" +
                 "    }" +
                 "    const w = window.innerWidth;" +
@@ -750,7 +818,7 @@ public class MainActivity extends AppCompatActivity {
                 "      const clean = parsePriceCandidate(el.textContent || '');" +
                 "      if (clean) { emitPriceTick(clean); break; }" +
                 "    }" +
-                "  }, 150);" +
+                "  }, 130);" +
                 "  function fireRealisticClick(el) {" +
                 "    const r = el.getBoundingClientRect();" +
                 "    const cx = r.left + r.width / 2;" +
@@ -838,6 +906,17 @@ public class MainActivity extends AppCompatActivity {
             runOnUiThread(() -> {
                 brokerWebView.loadUrl(url);
                 applySheetMode("mini");
+            });
+        }
+
+        @JavascriptInterface
+        public void copyText(String label, String text) {
+            runOnUiThread(() -> {
+                ClipboardManager cm = (ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE);
+                if (cm != null) {
+                    cm.setPrimaryClip(ClipData.newPlainText(label, text));
+                    Toast.makeText(MainActivity.this, label + " disalin!", Toast.LENGTH_SHORT).show();
+                }
             });
         }
 

@@ -3,12 +3,12 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-<title>SiKucing Stockity v3.0</title>
+<title>SiKucing Stockity v3.1</title>
 <style>
   :root {
     --bg: #0b0f19; --card: #131b2e; --border: #23314d;
     --text: #f1f5f9; --muted: #94a3b8; --accent: #38bdf8;
-    --buy: #10b981; --sell: #ef4444; --warn: #f59e0b;
+    --buy: #10b981; --sell: #ef4444; --warn: #f59e0b; --gold: #fbbf24;
   }
   [data-theme="pastel"] {
     --bg: #1e1824; --card: #2a2133; --border: #433452;
@@ -49,6 +49,7 @@
     padding: 8px 10px;
   }
   .card { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 11px; margin-bottom: 9px; }
+  .admin-card { border: 1px solid var(--gold); background: linear-gradient(180deg, rgba(251,191,36,0.08), var(--card)); }
   .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
   .stat-label { font-size: 10px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.3px; }
   .stat-val { font-size: 14px; font-weight: 800; margin-top: 2px; }
@@ -59,6 +60,7 @@
   }
   .btn { width: 100%; padding: 11px; border: none; border-radius: 11px; font-weight: 800; font-size: 13px; cursor: pointer; margin-bottom: 8px; }
   .btn-primary { background: var(--accent); color: #000; }
+  .btn-gold { background: var(--gold); color: #000; }
   .btn-stop { background: var(--sell); color: #fff; }
   .btn-outline { background: transparent; color: var(--text); border: 1px solid var(--border); }
   .btn-danger { background: rgba(239, 68, 68, 0.14); color: var(--sell); border: 1px solid var(--sell); }
@@ -85,6 +87,9 @@
   }
   .demo-banner.real {
     background: rgba(16, 185, 129, 0.14); border-color: var(--buy); color: var(--buy);
+  }
+  .demo-banner.admin {
+    background: rgba(251, 191, 36, 0.16); border-color: var(--gold); color: var(--gold);
   }
   .row-input { display: flex; justify-content: space-between; align-items: center; padding: 7px 0; border-bottom: 1px solid var(--border); font-size: 12px; }
   .row-input:last-child { border-bottom: none; }
@@ -128,7 +133,7 @@
 
 <div class="hud-top">
   <div class="hud-title">
-    <span>🐱 SiKucing v3.0</span>
+    <span>🐱 SiKucing v3.1</span>
     <span class="pill" id="feedStatus">Feed: Menunggu 🔴</span>
   </div>
   <div class="sheet-btns">
@@ -138,7 +143,7 @@
   </div>
 </div>
 
-<!-- COMPACT MINI BAR (Visible when watching full chart) -->
+<!-- COMPACT MINI BAR -->
 <div id="miniStrip" class="mini-strip" style="display:none;">
   <div style="font-size:11px; line-height:1.35;">
     <div><strong id="miniPair">CRYPTO IDX</strong> | <span id="miniPnl" style="font-weight:800;">Rp 0</span></div>
@@ -169,7 +174,7 @@
   <div id="tab-bot" class="tab-panel">
     <div class="demo-banner" id="accountModeBanner">
       <span id="accountModeText">🧪 MODE AKUN: CEK CHART ATAS</span>
-      <span id="demoQuotaBadge">Kuota Demo: 12/12x</span>
+      <span id="demoQuotaBadge">Kuota Demo: 18/18x</span>
     </div>
 
     <div class="card">
@@ -193,7 +198,7 @@
       </div>
 
       <div class="ind-bar">
-        <span id="indReadout" style="color:var(--accent);">📊 RSI(7): -- | EMA: -- | Vol: --</span>
+        <span id="indReadout" style="color:var(--accent);">📊 RSI(7): -- | EMA: -- | Imp: --</span>
         <span id="domBadge" style="color:var(--warn);">Tombol: Cek...</span>
       </div>
 
@@ -245,6 +250,30 @@
 
   <!-- ==================== TAB 2: SETTING BOT & MARTINGALE ==================== -->
   <div id="tab-settings" class="tab-panel">
+    <!-- ADMIN ONLY PANEL (Hidden automatically for regular members) -->
+    <div class="card admin-card" id="adminQuotaCard" style="display:none;">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:4px;">
+        <span style="font-weight:800; color:var(--gold); font-size:13px;">👑 Kontrol Admin: Kuota Demo Member</span>
+        <span class="pill" style="color:var(--gold); border-color:var(--gold);">Admin Unlimited</span>
+      </div>
+      <p style="font-size:11px; color:var(--muted); margin:4px 0 8px 0; line-height:1.4;">
+        Lisensi Admin bebas trading Demo tanpa batas. Atur batas maksimal uji coba Demo untuk akun Member (<strong>15–20 transaksi</strong>):
+      </p>
+      <div class="row-input">
+        <span>🧪 Max Demo Member (15–20)</span>
+        <input type="number" id="cfgMemberDemoMax" min="15" max="20" value="18" onchange="onAdminDemoCapChange()" />
+      </div>
+      <div class="row-input">
+        <span>🔑 GitHub PAT (Opsional Sync)</span>
+        <input type="password" id="cfgGithubToken" placeholder="ghp_xxx..." style="width:145px; text-align:left;" onchange="saveAllConfig()" />
+      </div>
+      <div style="display:flex; gap:6px; margin-top:8px;">
+        <button type="button" class="btn btn-gold btn-sm" style="flex:1;" onclick="applyAndSyncAdminCap()">💾 Simpan & Sync GitHub</button>
+        <button type="button" class="btn btn-outline btn-sm" style="flex:1;" onclick="copyWhitelistJson()">📋 Salin JSON</button>
+      </div>
+      <div id="adminSyncStatus" style="font-size:10.5px; color:var(--gold); margin-top:6px;"></div>
+    </div>
+
     <div class="card">
       <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:4px;">
         <span style="font-weight:700; color:var(--accent); font-size:13px;">🧬 Manajemen Modal & Martingale</span>
@@ -292,7 +321,7 @@
       </div>
       <div class="row-input">
         <span>⚡ Sensitivitas Sinyal (1–10)</span>
-        <input type="number" id="cfgSens" min="1" max="10" value="5" onchange="onManualInput()" />
+        <input type="number" id="cfgSens" min="1" max="10" value="6" onchange="onManualInput()" />
       </div>
       <div class="row-input">
         <span>💰 Minimal Payout (%)</span>
@@ -324,10 +353,6 @@
       <div class="row-input">
         <span>💥 Max Loss Beruntun (Flat)</span>
         <input type="number" id="cfgConsec" min="1" max="20" value="2" onchange="onManualInput()" />
-      </div>
-      <div class="row-input">
-        <span>🧪 Kuota Akun Demo (10–15x)</span>
-        <input type="number" id="cfgDemoLimit" min="10" max="15" value="12" onchange="onDemoLimitChange()" />
       </div>
     </div>
   </div>
@@ -412,7 +437,9 @@
 </div>
 
 <script>
-  const WHITELIST_URL = "https://raw.githubusercontent.com/zgmzdiana/SiKucingStockity-v3/main/whitelist.json";
+  const WHITELIST_URL = "https://raw.githubusercontent.com/zgmzdiana/SiKucingStockity-APK/main/whitelist.json";
+  const GITHUB_API_WHITELIST = "https://api.github.com/repos/zgmzdiana/SiKucingStockity-APK/contents/whitelist.json";
+  const ADMIN_MASTER_ID = "184282919";
   let ibRegisterUrl = "https://stockity-invitefriend.com/auth?invite_code401e0dd8303e9c80f2b5623e959ba060#SignUp";
 
   const PRESETS = {
@@ -424,6 +451,9 @@
 
   let sheetMode = 'half';
   let isAuthorized = false;
+  let isAdminUser = false;
+  let cachedWhitelistObj = null;
+
   let detectedBrokerUid = "";
   let brokerExpirySec = 60;
   let brokerExpiryLabel = "1m";
@@ -432,7 +462,7 @@
 
   let activeAccountType = 'UNKNOWN';
   let demoTradesUsed = 0;
-  let serverDemoCap = null;
+  let memberDemoCap = 18; // Configurable by Admin between 15 and 20
   let activePreset = 'ema_rsi';
 
   const CURRENCY_META = {
@@ -465,7 +495,6 @@
   let wins = 0, losses = 0, consecLoss = 0;
   let cooldownUntil = 0;
 
-  // Rolling 1-second candle closes + raw ticks for multi-decimal indicators
   let tickBuf = [];
   let secBars = [];
   let currentSecBucket = 0;
@@ -481,6 +510,11 @@
 
   let currentSession = null;
   let sessionHistory = [];
+
+  function clampMemberDemoCap(val) {
+    const n = Math.round(Number(val) || 18);
+    return Math.max(15, Math.min(20, n));
+  }
 
   function setSheet(mode) {
     if (window.AndroidUI) AndroidUI.setSheetMode(mode);
@@ -520,42 +554,113 @@
     return m.step >= 10 ? Math.round(raw / m.step) * m.step : Math.round(raw);
   }
 
-  function getDemoMaxLimit() {
-    if (typeof serverDemoCap === 'number' && serverDemoCap >= 10 && serverDemoCap <= 15) {
-      return serverDemoCap;
-    }
-    const raw = +document.getElementById('cfgDemoLimit').value || 12;
-    return Math.max(10, Math.min(15, Math.round(raw)));
-  }
-
   function updateDemoQuotaUI() {
-    const maxDemo = getDemoMaxLimit();
-    document.getElementById('cfgDemoLimit').value = maxDemo;
-    const sisa = Math.max(0, maxDemo - demoTradesUsed);
+    const cap = clampMemberDemoCap(memberDemoCap);
+    memberDemoCap = cap;
+    const inp = document.getElementById('cfgMemberDemoMax');
+    if (inp) inp.value = cap;
+
+    const adminCard = document.getElementById('adminQuotaCard');
+    if (adminCard) adminCard.style.display = isAdminUser ? 'block' : 'none';
+
     const banner = document.getElementById('accountModeBanner');
     const modeTxt = document.getElementById('accountModeText');
     const quotaBadge = document.getElementById('demoQuotaBadge');
+    banner.classList.remove('real', 'admin');
 
+    if (isAdminUser) {
+      banner.classList.add('admin');
+      modeTxt.innerText = activeAccountType === 'REAL' ? "👑 AKUN RIIL (ADMIN)" : "👑 AKUN DEMO (ADMIN)";
+      quotaBadge.innerText = `Unlimited (Member: ${cap}x)`;
+      return;
+    }
+
+    const sisa = Math.max(0, cap - demoTradesUsed);
     if (activeAccountType === 'REAL') {
       banner.classList.add('real');
-      modeTxt.innerText = "💎 AKUN REAL AKTIF";
+      modeTxt.innerText = "💎 AKUN RIIL AKTIF";
       quotaBadge.innerText = "Trading Tanpa Batas";
     } else if (activeAccountType === 'DEMO') {
-      banner.classList.remove('real');
-      modeTxt.innerText = "🧪 AKUN DEMO (UJI COBA)";
-      quotaBadge.innerText = `Sisa Kuota: ${sisa}/${maxDemo}x`;
+      modeTxt.innerText = "🧪 AKUN DEMO (MEMBER)";
+      quotaBadge.innerText = `Sisa Kuota: ${sisa}/${cap}x`;
     } else {
-      banner.classList.remove('real');
-      modeTxt.innerText = "🧪 MODE AKUN: DETEKSI...";
-      quotaBadge.innerText = `Kuota Demo: ${sisa}/${maxDemo}x`;
+      modeTxt.innerText = "🧪 MODE AKUN: CEK HEADER";
+      quotaBadge.innerText = `Kuota Demo: ${sisa}/${cap}x`;
     }
   }
 
-  function onDemoLimitChange() {
-    const clamped = Math.max(10, Math.min(15, Math.round(+document.getElementById('cfgDemoLimit').value || 12)));
-    document.getElementById('cfgDemoLimit').value = clamped;
+  function onAdminDemoCapChange() {
+    if (!isAdminUser) return;
+    memberDemoCap = clampMemberDemoCap(document.getElementById('cfgMemberDemoMax').value);
+    document.getElementById('cfgMemberDemoMax').value = memberDemoCap;
     updateDemoQuotaUI();
     saveAllConfig();
+  }
+
+  function buildUpdatedWhitelistJson() {
+    const base = cachedWhitelistObj && typeof cachedWhitelistObj === 'object'
+      ? JSON.parse(JSON.stringify(cachedWhitelistObj))
+      : {
+          ib_link: ibRegisterUrl,
+          contact: "@SiKucingAdmST",
+          demo_max_trades: memberDemoCap,
+          members: [
+            { id: "184282919", email: "aldieyana42@gmail.com", name: "Aldiyana (Admin)", role: "admin", exp: "2099-12-31" }
+          ]
+        };
+    base.demo_max_trades = clampMemberDemoCap(memberDemoCap);
+    return JSON.stringify(base, null, 2);
+  }
+
+  function copyWhitelistJson() {
+    if (!isAdminUser) return;
+    onAdminDemoCapChange();
+    const jsonText = buildUpdatedWhitelistJson();
+    if (window.AndroidUI) AndroidUI.copyText("whitelist.json", jsonText);
+    document.getElementById('adminSyncStatus').innerText = `✅ Kuota Member diset ke ${memberDemoCap}x & JSON disalin ke clipboard.`;
+  }
+
+  async function applyAndSyncAdminCap() {
+    if (!isAdminUser) return;
+    onAdminDemoCapChange();
+    const statusEl = document.getElementById('adminSyncStatus');
+    const token = (document.getElementById('cfgGithubToken').value || '').trim();
+    const updatedContent = buildUpdatedWhitelistJson();
+
+    if (!token) {
+      statusEl.innerText = `✅ Tersimpan lokal: Kuota Demo Member = ${memberDemoCap}x (Isi GitHub PAT jika ingin push otomatis ke repo).`;
+      addLog(`👑 Admin mengubah batas Demo Member menjadi ${memberDemoCap} transaksi.`);
+      return;
+    }
+
+    statusEl.innerText = "⏳ Menyinkronkan batas kuota ke GitHub whitelist.json...";
+    try {
+      const getResp = await fetch(GITHUB_API_WHITELIST, {
+        headers: { "Authorization": `Bearer ${token}`, "Accept": "application/vnd.github+json" }
+      });
+      if (!getResp.ok) throw new Error("HTTP " + getResp.status);
+      const fileMeta = await getResp.json();
+      const b64 = btoa(unescape(encodeURIComponent(updatedContent)));
+
+      const putResp = await fetch(GITHUB_API_WHITELIST, {
+        method: "PUT",
+        headers: {
+          "Authorization": `Bearer ${token}`,
+          "Accept": "application/vnd.github+json",
+          "Content-Type": "application/json"
+        },
+        body: JSON.stringify({
+          message: `Update member demo quota to ${memberDemoCap} via Admin HUD`,
+          content: b64,
+          sha: fileMeta.sha
+        })
+      });
+      if (!putResp.ok) throw new Error("Gagal commit (" + putResp.status + ")");
+      statusEl.innerText = `✅ Berhasil! Kuota Demo Member (${memberDemoCap}x) sudah live di GitHub untuk semua member.`;
+      addLog(`👑 Admin sync GitHub: Kuota Demo Member = ${memberDemoCap} transaksi.`);
+    } catch (e) {
+      statusEl.innerText = `⚠️ Tersimpan lokal (${memberDemoCap}x), tapi sync GitHub gagal: ${e.message}`;
+    }
   }
 
   function switchTab(tabName) {
@@ -577,16 +682,18 @@
     const barMain = document.getElementById('tabBarMain');
 
     if (ok) {
-      badge.innerText = "Terverifikasi ✅";
-      badge.style.color = "var(--buy)";
+      badge.innerText = isAdminUser ? "Admin Aktif 👑" : "Member Aktif ✅";
+      badge.style.color = isAdminUser ? "var(--gold)" : "var(--buy)";
       info.innerText = message;
       prof.innerText = message;
       barPre.style.display = 'none';
       barMain.style.display = 'flex';
+      updateDemoQuotaUI();
       if (document.getElementById('tab-auth').classList.contains('active')) {
         switchTab('bot');
       }
     } else {
+      isAdminUser = false;
       badge.innerText = "Terkunci 🔒";
       badge.style.color = "var(--sell)";
       info.innerText = message;
@@ -594,6 +701,7 @@
       if (running) stopBotWithReason("Lisensi tidak aktif");
       barMain.style.display = 'none';
       barPre.style.display = 'flex';
+      updateDemoQuotaUI();
       switchTab('auth');
     }
   }
@@ -616,12 +724,12 @@
       const resp = await fetch(`${WHITELIST_URL}?t=${Date.now()}`, { cache: "no-store" });
       if (!resp.ok) throw new Error("Gagal memuat whitelist");
       const data = await resp.json();
+      cachedWhitelistObj = data;
       if (data.ib_link) ibRegisterUrl = data.ib_link;
       if (typeof data.demo_max_trades === 'number') {
-        serverDemoCap = Math.max(10, Math.min(15, Math.round(data.demo_max_trades)));
-        document.getElementById('cfgDemoLimit').value = serverDemoCap;
-        updateDemoQuotaUI();
+        memberDemoCap = clampMemberDemoCap(data.demo_max_trades);
       }
+
       const members = Array.isArray(data.members) ? data.members : [];
       const match = members.find(m =>
         String(m.id || '').trim() === idIn &&
@@ -646,10 +754,14 @@
         return false;
       }
 
+      const roleStr = String(match.role || '').toLowerCase();
+      const nameStr = String(match.name || '').toLowerCase();
+      isAdminUser = (roleStr === 'admin') || nameStr.includes('admin') || (idIn === ADMIN_MASTER_ID);
+
       const labelName = match.name ? ` (${match.name})` : "";
-      const expLabel = match.exp ? ` | Berlaku s/d ${match.exp}` : "";
-      updateLicenseUI(true, `✅ Member IB Aktif: ID ${idIn}${labelName}${expLabel}`);
-      if (manualClick) addLog(`🔑 Lisensi IB aktif untuk ID ${idIn}${labelName}`);
+      const roleTag = isAdminUser ? "👑 ADMIN UNLIMITED DEMO" : `Member (Demo Max ${memberDemoCap}x)`;
+      updateLicenseUI(true, `✅ ${roleTag} | ID ${idIn}${labelName}`);
+      if (manualClick) addLog(`🔑 Login ${isAdminUser ? 'Admin (Demo Tanpa Batas)' : 'Member'} aktif: ID ${idIn}`);
       return true;
     } catch (e) {
       updateLicenseUI(false, "⚠️ Gagal terhubung ke server lisensi. Periksa koneksi internet.");
@@ -864,7 +976,8 @@
       licEmail: (document.getElementById('licEmail').value || '').trim(),
       licId: (document.getElementById('licId').value || '').trim(),
       demoTradesUsed,
-      demoLimit: getDemoMaxLimit(),
+      memberDemoCap: clampMemberDemoCap(memberDemoCap),
+      ghToken: (document.getElementById('cfgGithubToken').value || '').trim(),
       preset: activePreset,
       currency: activeCurrency,
       theme: document.getElementById('cfgTheme').value,
@@ -874,7 +987,7 @@
       martiMax: Math.max(1, Math.min(8, +document.getElementById('cfgMartiMax').value || 2)),
       martiAction: document.getElementById('cfgMartiAction').value,
       stratMode: document.getElementById('cfgStratMode').value,
-      sens: Math.max(1, Math.min(10, +document.getElementById('cfgSens').value || 5)),
+      sens: Math.max(1, Math.min(10, +document.getElementById('cfgSens').value || 6)),
       payout: +document.getElementById('cfgPayout').value || 80,
       autoSyncExp: document.getElementById('cfgAutoSyncExp').value,
       cd: +document.getElementById('cfgCd').value || 62,
@@ -935,7 +1048,8 @@
   window.onDiagResult = function(raw) {
     try {
       const d = typeof raw === 'string' ? JSON.parse(raw) : raw;
-      addLog(`🔍 Diagnostik: WS=${d.ws ? 'OK' : 'DOM'} | Tombol ↑=${d.upBtn ? 'OK' : 'X'} ↓=${d.downBtn ? 'OK' : 'X'} | Input=${d.stakeInp ? 'OK' : 'X'} | Akun=${d.accType} | Waktu=${d.expLabel}(${d.expSec}s)`);
+      const balStr = d.bal >= 0 ? formatMoney(d.bal, false) : 'Belum terbaca';
+      addLog(`🔍 Diagnostik: WS=${d.ws ? 'OK' : 'Canvas'} | Saldo=${balStr} | Tombol ↑=${d.upBtn ? 'OK' : 'X'} ↓=${d.downBtn ? 'OK' : 'X'} | Akun=${d.accType} | Waktu=${d.expLabel}(${d.expSec}s)`);
     } catch (e) {
       addLog("🔍 Diagnostik gagal dibaca.");
     }
@@ -950,7 +1064,7 @@
     if (window.AndroidUI) AndroidUI.executeOrder(dir);
   }
 
-  // ==================== TECHNICAL INDICATORS (MULTI-DECIMAL SAFE) ====================
+  // ==================== TECHNICAL INDICATORS ====================
   function calcEMA(arr, period) {
     if (arr.length < period) return null;
     const k = 2 / (period + 1);
@@ -984,7 +1098,7 @@
   }
 
   function evaluateSignal(cfg, price) {
-    const sens = Math.max(1, Math.min(10, cfg.sens || 5));
+    const sens = Math.max(1, Math.min(10, cfg.sens || 6));
     const closes = secBars.map(b => b.c);
     if (currentSecClose > 0) closes.push(currentSecClose);
 
@@ -992,7 +1106,6 @@
     const emaSlow = calcEMA(closes, 13);
     const rsi7 = calcRSI(closes, 7);
 
-    // Normalized tick volatility over last 30s
     let avgStep = 0;
     if (tickBuf.length >= 6) {
       let sumD = 0;
@@ -1029,12 +1142,8 @@
     if (cfg.stratMode === 'impulse') {
       const thresh = Math.max(1.4, (11 - sens) * 0.45);
       if (avgStep <= 0) return { action: null, status: "🦀 Pasar diam (0 tick)..." };
-      if (normImpulse >= thresh) {
-        return { action: 'BUY', reason: `Impulse +${normImpulse.toFixed(1)}x` };
-      }
-      if (normImpulse <= -thresh) {
-        return { action: 'SELL', reason: `Impulse ${normImpulse.toFixed(1)}x` };
-      }
+      if (normImpulse >= thresh) return { action: 'BUY', reason: `Impulse +${normImpulse.toFixed(1)}x` };
+      if (normImpulse <= -thresh) return { action: 'SELL', reason: `Impulse ${normImpulse.toFixed(1)}x` };
       return { action: null, status: `🌊 Scan Impulse | ${normImpulse.toFixed(1)}x / ${thresh.toFixed(1)}x` };
     }
 
@@ -1057,12 +1166,8 @@
       const hi = Math.max(...lookback);
       const lo = Math.min(...lookback);
       if (hi - lo <= 0) return { action: null, status: "🦀 Range terlalu sempit..." };
-      if (price > hi && impulseMove > 0) {
-        return { action: 'BUY', reason: `Breakout High 20s` };
-      }
-      if (price < lo && impulseMove < 0) {
-        return { action: 'SELL', reason: `Breakout Low 20s` };
-      }
+      if (price > hi && impulseMove > 0) return { action: 'BUY', reason: `Breakout High 20s` };
+      if (price < lo && impulseMove < 0) return { action: 'SELL', reason: `Breakout Low 20s` };
       return { action: null, status: `🚀 Scan Breakout 20s | RSI=${rsiTag}` };
     }
 
@@ -1116,9 +1221,9 @@
     const valid = await verifyLicense(false);
     if (!valid) return;
 
-    const maxDemo = getDemoMaxLimit();
-    if (activeAccountType !== 'REAL' && demoTradesUsed >= maxDemo) {
-      alert(`⚠️ Kuota Akun Demo (${maxDemo} transaksi) habis!\n\nBeralihlah ke Akun Riil di Stockity untuk melanjutkan auto-trading tanpa batas.`);
+    const maxDemo = clampMemberDemoCap(memberDemoCap);
+    if (!isAdminUser && activeAccountType !== 'REAL' && demoTradesUsed >= maxDemo) {
+      alert(`⚠️ Kuota Akun Demo Member (${maxDemo} transaksi) habis!\n\nBeralihlah ke Akun Riil di Stockity untuk melanjutkan auto-trading tanpa batas.`);
       return;
     }
 
@@ -1139,7 +1244,7 @@
 
     const nowStr = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
     const dStr = new Date().toLocaleDateString('id-ID', { day: '2-digit', month: 'short' }) + " " + nowStr;
-    const accTag = activeAccountType === 'REAL' ? 'REAL' : 'DEMO';
+    const accTag = activeAccountType === 'REAL' ? 'REAL' : (isAdminUser ? 'DEMO-ADMIN' : 'DEMO');
     const stratLabel = `[${accTag}] ` + ((activePreset && PRESETS[activePreset]) ? PRESETS[activePreset].name : cfg.stratMode)
       + (cfg.martiMode === 'on' ? ` + Marti ${cfg.martiMult}%` : '');
     currentSession = {
@@ -1164,7 +1269,7 @@
     document.getElementById('miniPnl').innerText = formatMoney(0, false);
     updateMartiPreview();
     updatePresetUI();
-    addLog(`🚀 SiKucing v3.0 mulai berburu [${accTag}] | Modal: ${formatMoney(sessionBaseStake, false)}`);
+    addLog(`🚀 SiKucing v3.1 mulai berburu [${accTag}] | Modal: ${formatMoney(sessionBaseStake, false)}`);
     if (window.AndroidUI) AndroidUI.setServiceState(true, `Memantau Stockity [${accTag}]...`);
     saveAllConfig();
   }
@@ -1219,7 +1324,6 @@
     document.getElementById('pairInfo').innerText = `${pair} (+${payout}%)`;
     document.getElementById('miniPair').innerText = `${pair} (+${payout}%)`;
 
-    // Record ticks & 1-second candle closes
     tickBuf.push({ t: now, p: price });
     tickBuf = tickBuf.filter(x => now - x.t <= 30000);
 
@@ -1329,11 +1433,11 @@
 
     if (!running || !isAuthorized) return;
     const cfg = saveAllConfig();
-    const maxDemo = getDemoMaxLimit();
+    const maxDemo = clampMemberDemoCap(memberDemoCap);
 
     if (pendingTrade === null) {
-      if (activeAccountType !== 'REAL' && demoTradesUsed >= maxDemo) {
-        stopBotWithReason(`Kuota Akun Demo (${maxDemo} transaksi) habis! Beralih ke Akun Riil`);
+      if (!isAdminUser && activeAccountType !== 'REAL' && demoTradesUsed >= maxDemo) {
+        stopBotWithReason(`Kuota Akun Demo Member (${maxDemo} transaksi) habis! Beralih ke Akun Riil`);
         return;
       }
       if (cfg.tp > 0 && settledPnl >= cfg.tp) { stopBotWithReason("Auto Take-Profit tercapai"); return; }
@@ -1376,7 +1480,6 @@
       return;
     }
 
-    // Execute valid Stockity entry!
     const activeExp = (cfg.autoSyncExp === 'on' && brokerExpirySec > 0) ? brokerExpirySec : Math.max(15, cfg.cd - 2);
     const cdSec = (cfg.autoSyncExp === 'on') ? (activeExp + 3) : Math.max(cfg.cd, activeExp + 2);
     const cdMs = cdSec * 1000;
@@ -1386,7 +1489,8 @@
 
     cooldownUntil = now + cdMs;
 
-    if (activeAccountType !== 'REAL') {
+    // Only increment demo quota counter for non-admin members on demo account
+    if (!isAdminUser && activeAccountType !== 'REAL') {
       demoTradesUsed++;
       updateDemoQuotaUI();
       saveAllConfig();
@@ -1406,7 +1510,9 @@
     }
 
     const lvInfo = (cfg.martiMode === 'on' && martiStep > 0) ? ` [Marti Lv.${martiStep}]` : '';
-    const demoTag = activeAccountType !== 'REAL' ? ` [Demo ${demoTradesUsed}/${maxDemo}]` : '';
+    const demoTag = activeAccountType !== 'REAL'
+      ? (isAdminUser ? ' [Admin Demo ∞]' : ` [Demo ${demoTradesUsed}/${maxDemo}]`)
+      : '';
     const stakeTag = orderStake > 0 ? ` | ${formatMoney(orderStake, false)}` : "";
     const arrow = sig.action === 'BUY' ? 'NAIK ↑' : 'TURUN ↓';
     addLog(`⚡ ENTRY ${arrow}${lvInfo}${demoTag} (${sig.reason} | ${brokerExpiryLabel}${stakeTag})`);
@@ -1426,7 +1532,8 @@
         if (saved.licEmail) document.getElementById('licEmail').value = saved.licEmail;
         if (saved.licId) document.getElementById('licId').value = saved.licId;
         if (typeof saved.demoTradesUsed === 'number') demoTradesUsed = saved.demoTradesUsed;
-        if (typeof saved.demoLimit === 'number') document.getElementById('cfgDemoLimit').value = saved.demoLimit;
+        if (typeof saved.memberDemoCap === 'number') memberDemoCap = clampMemberDemoCap(saved.memberDemoCap);
+        if (saved.ghToken) document.getElementById('cfgGithubToken').value = saved.ghToken;
         if (saved.preset) activePreset = saved.preset;
         if (saved.theme) { document.getElementById('cfgTheme').value = saved.theme; applyTheme(); }
         if (saved.martiMode) document.getElementById('cfgMartiMode').value = saved.martiMode;
