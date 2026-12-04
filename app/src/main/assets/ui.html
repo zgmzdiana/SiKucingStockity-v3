@@ -1,0 +1,1464 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+<title>SiKucing Stockity v3.0</title>
+<style>
+  :root {
+    --bg: #0b0f19; --card: #131b2e; --border: #23314d;
+    --text: #f1f5f9; --muted: #94a3b8; --accent: #38bdf8;
+    --buy: #10b981; --sell: #ef4444; --warn: #f59e0b;
+  }
+  [data-theme="pastel"] {
+    --bg: #1e1824; --card: #2a2133; --border: #433452;
+    --text: #fdf2f8; --muted: #d8b4fe; --accent: #f472b6;
+  }
+  [data-theme="gold"] {
+    --bg: #12100c; --card: #1d1912; --border: #3a301f;
+    --text: #fefce8; --muted: #d6c59c; --accent: #f59e0b;
+  }
+  [data-theme="amoled"] {
+    --bg: #000000; --card: #0c0c0c; --border: #222222;
+    --text: #ffffff; --muted: #888888; --accent: #22c55e;
+  }
+  * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
+  body { margin: 0; padding: 6px 10px 64px 10px; background: transparent; color: var(--text); }
+  .grab-bar {
+    width: 38px; height: 4px; border-radius: 99px; background: var(--border);
+    margin: 0 auto 6px auto; cursor: pointer;
+  }
+  .hud-top {
+    display: flex; justify-content: space-between; align-items: center; gap: 6px;
+    margin-bottom: 8px;
+  }
+  .hud-title { font-size: 13px; font-weight: 800; color: var(--accent); display: flex; align-items: center; gap: 6px; }
+  .pill {
+    font-size: 10px; font-weight: 700; padding: 3px 8px; border-radius: 99px;
+    background: var(--card); border: 1px solid var(--border); white-space: nowrap;
+  }
+  .sheet-btns { display: flex; gap: 4px; }
+  .sheet-btn {
+    background: var(--card); color: var(--muted); border: 1px solid var(--border);
+    border-radius: 7px; font-size: 10px; font-weight: 700; padding: 3px 7px; cursor: pointer;
+  }
+  .sheet-btn.active { color: #000; background: var(--accent); border-color: var(--accent); }
+  .mini-strip {
+    display: flex; justify-content: space-between; align-items: center; gap: 8px;
+    background: var(--card); border: 1px solid var(--border); border-radius: 12px;
+    padding: 8px 10px;
+  }
+  .card { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 11px; margin-bottom: 9px; }
+  .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .stat-label { font-size: 10px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.3px; }
+  .stat-val { font-size: 14px; font-weight: 800; margin-top: 2px; }
+  .ind-bar {
+    display: flex; justify-content: space-between; align-items: center; gap: 6px;
+    margin-top: 8px; padding: 6px 8px; border-radius: 8px;
+    background: var(--bg); border: 1px solid var(--border); font-size: 11px; font-weight: 700;
+  }
+  .btn { width: 100%; padding: 11px; border: none; border-radius: 11px; font-weight: 800; font-size: 13px; cursor: pointer; margin-bottom: 8px; }
+  .btn-primary { background: var(--accent); color: #000; }
+  .btn-stop { background: var(--sell); color: #fff; }
+  .btn-outline { background: transparent; color: var(--text); border: 1px solid var(--border); }
+  .btn-danger { background: rgba(239, 68, 68, 0.14); color: var(--sell); border: 1px solid var(--sell); }
+  .btn-sm { padding: 7px 9px; font-size: 11px; border-radius: 8px; margin-bottom: 0; }
+  .preset-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; margin-top: 7px; }
+  .preset-btn {
+    background: var(--bg); color: var(--text); border: 1px solid var(--border);
+    border-radius: 9px; padding: 8px 9px; text-align: left; cursor: pointer;
+  }
+  .preset-btn .p-title { font-size: 11.5px; font-weight: 700; display: block; }
+  .preset-btn .p-sub { font-size: 10px; color: var(--muted); display: block; margin-top: 2px; }
+  .preset-btn.active { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent) inset; }
+  .preset-btn.active .p-title { color: var(--accent); }
+  .info-box {
+    margin-top: 8px; padding: 7px 9px; border-radius: 8px;
+    background: var(--bg); border: 1px dashed var(--accent);
+    font-size: 11px; color: var(--accent); font-weight: 600; line-height: 1.4;
+  }
+  .demo-banner {
+    display: flex; justify-content: space-between; align-items: center;
+    padding: 6px 9px; border-radius: 8px; margin-bottom: 8px;
+    background: rgba(245, 158, 11, 0.14); border: 1px solid var(--warn);
+    font-size: 10.5px; font-weight: 700; color: var(--warn);
+  }
+  .demo-banner.real {
+    background: rgba(16, 185, 129, 0.14); border-color: var(--buy); color: var(--buy);
+  }
+  .row-input { display: flex; justify-content: space-between; align-items: center; padding: 7px 0; border-bottom: 1px solid var(--border); font-size: 12px; }
+  .row-input:last-child { border-bottom: none; }
+  input, select { background: var(--bg); color: var(--text); border: 1px solid var(--border); border-radius: 7px; padding: 5px 8px; width: 112px; text-align: right; font-weight: 700; font-size: 12px; }
+  .auth-input { width: 100%; text-align: left; margin-top: 6px; padding: 9px 11px; }
+  .log-box { max-height: 135px; overflow-y: auto; font-size: 11px; font-family: monospace; color: var(--muted); line-height: 1.45; }
+  .sess-item {
+    background: var(--bg); border: 1px solid var(--border); border-radius: 9px;
+    padding: 8px 10px; margin-top: 6px; cursor: pointer;
+    display: flex; justify-content: space-between; align-items: center;
+  }
+  .tab-panel { display: none; }
+  .tab-panel.active { display: block; }
+  .bottom-tabs {
+    position: fixed; bottom: 0; left: 0; right: 0; z-index: 999;
+    background: var(--card); border-top: 1px solid var(--border);
+    display: flex; justify-content: space-around; padding: 5px 4px;
+  }
+  .tab-btn {
+    flex: 1; background: transparent; border: none; color: var(--muted);
+    font-size: 10px; font-weight: 700; padding: 4px 2px; border-radius: 7px;
+    display: flex; flex-direction: column; align-items: center; gap: 1px; cursor: pointer;
+  }
+  .tab-btn span.ico { font-size: 14px; }
+  .tab-btn.active { color: var(--accent); background: rgba(56, 189, 248, 0.12); }
+  .modal-bg {
+    display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.8);
+    z-index: 9999; padding: 14px; overflow-y: auto; align-items: center; justify-content: center;
+  }
+  .modal-box {
+    background: var(--card); border: 1px solid var(--accent); border-radius: 12px;
+    padding: 13px; width: 100%; max-width: 440px; max-height: 82vh; overflow-y: auto;
+  }
+  body.mode-mini .full-only { display: none !important; }
+  body.mode-mini { padding-bottom: 8px; }
+</style>
+</head>
+<body>
+
+<div class="grab-bar" onclick="cycleSheetMode()" title="Ketuk untuk ubah ukuran panel"></div>
+
+<div class="hud-top">
+  <div class="hud-title">
+    <span>🐱 SiKucing v3.0</span>
+    <span class="pill" id="feedStatus">Feed: Menunggu 🔴</span>
+  </div>
+  <div class="sheet-btns">
+    <button type="button" class="sheet-btn" id="sb-mini" onclick="setSheet('mini')">Mini</button>
+    <button type="button" class="sheet-btn active" id="sb-half" onclick="setSheet('half')">Split</button>
+    <button type="button" class="sheet-btn" id="sb-full" onclick="setSheet('full')">Full</button>
+  </div>
+</div>
+
+<!-- COMPACT MINI BAR (Visible when watching full chart) -->
+<div id="miniStrip" class="mini-strip" style="display:none;">
+  <div style="font-size:11px; line-height:1.35;">
+    <div><strong id="miniPair">CRYPTO IDX</strong> | <span id="miniPnl" style="font-weight:800;">Rp 0</span></div>
+    <div style="color:var(--accent);" id="miniRadar">📡 Siap berburu...</div>
+  </div>
+  <button type="button" id="btnToggleMini" class="btn btn-primary btn-sm" style="width:auto; min-width:96px;" onclick="toggleBot()">▶ START</button>
+</div>
+
+<div class="full-only">
+  <!-- ==================== TAB 0: LOGIN / AKTIVASI IB ==================== -->
+  <div id="tab-auth" class="tab-panel active">
+    <div class="card">
+      <div style="display:flex; justify-content:space-between; align-items:center;">
+        <span style="font-weight:800; color:var(--accent); font-size:14px;">🔑 Aktivasi Member IB Stockity</span>
+        <span class="pill" id="licBadge" style="color:var(--sell);">Terkunci 🔒</span>
+      </div>
+      <p style="font-size:11.5px; color:var(--muted); line-height:1.45; margin:7px 0;" id="licInfoText">
+        Login ke akun Stockity di layar atas, lalu masukkan Email & ID Akun Stockity untuk membuka bot.
+      </p>
+      <input type="email" id="licEmail" class="auth-input" placeholder="Email akun Stockity" />
+      <input type="text" id="licId" class="auth-input" placeholder="ID Akun Stockity (contoh: 184282919)" />
+      <button type="button" class="btn btn-primary" style="margin-top:9px;" onclick="verifyLicense(true)">✅ Verifikasi & Masuk ke Bot</button>
+      <button type="button" class="btn btn-outline" style="margin-bottom:0;" onclick="openIbRegister()">🔗 Belum Punya Akun? Daftar via Link IB</button>
+    </div>
+  </div>
+
+  <!-- ==================== TAB 1: DASHBOARD BOT ==================== -->
+  <div id="tab-bot" class="tab-panel">
+    <div class="demo-banner" id="accountModeBanner">
+      <span id="accountModeText">🧪 MODE AKUN: CEK CHART ATAS</span>
+      <span id="demoQuotaBadge">Kuota Demo: 12/12x</span>
+    </div>
+
+    <div class="card">
+      <div class="grid-2">
+        <div>
+          <div class="stat-label" id="balLabel">SISA SALDO (IDR)</div>
+          <div class="stat-val" id="balNow">Rp 0</div>
+        </div>
+        <div>
+          <div class="stat-label" id="pnlLabel">NET PROFIT (SETTLED)</div>
+          <div class="stat-val" id="netPnl">Rp 0</div>
+        </div>
+        <div>
+          <div class="stat-label">ASET & PAYOUT</div>
+          <div class="stat-val" id="pairInfo">-</div>
+        </div>
+        <div>
+          <div class="stat-label">STATISTIK WINRATE</div>
+          <div class="stat-val" id="wrInfo">0W - 0L (0%)</div>
+        </div>
+      </div>
+
+      <div class="ind-bar">
+        <span id="indReadout" style="color:var(--accent);">📊 RSI(7): -- | EMA: -- | Vol: --</span>
+        <span id="domBadge" style="color:var(--warn);">Tombol: Cek...</span>
+      </div>
+
+      <div style="margin-top:8px; font-size:11.5px; color:var(--text); font-weight:600;" id="radarText">📡 Siap berburu. Pastikan chart Stockity terbuka di layar atas.</div>
+    </div>
+
+    <div style="display:flex; gap:7px; margin-bottom:8px;">
+      <button class="btn btn-primary" style="margin-bottom:0; flex:2;" id="btnToggle" onclick="toggleBot()">🐱 START AUTO-TRADING</button>
+      <button type="button" class="btn btn-outline" style="margin-bottom:0; flex:1; font-size:11px; padding:8px;" onclick="runBrokerDiagnostics()">🔍 Cek Koneksi</button>
+    </div>
+
+    <div class="card">
+      <div style="display:flex; justify-content:space-between; align-items:center;">
+        <span style="font-weight:700; color:var(--accent); font-size:13px;">🎛️ Strategi Native Stockity</span>
+        <span class="pill" id="activePresetBadge">EMA + RSI Scalper</span>
+      </div>
+      <div class="preset-grid">
+        <button type="button" class="preset-btn active" data-preset="ema_rsi" onclick="applyPreset('ema_rsi')">
+          <span class="p-title">⚡ EMA + RSI Scalper</span>
+          <span class="p-sub">EMA(5/13) + RSI(7) | 1M</span>
+        </button>
+        <button type="button" class="preset-btn" data-preset="impulse" onclick="applyPreset('impulse')">
+          <span class="p-title">🌊 Tick Impulse Pro</span>
+          <span class="p-sub">Volatilitas Adaptif | Cepat</span>
+        </button>
+        <button type="button" class="preset-btn" data-preset="bollinger" onclick="applyPreset('bollinger')">
+          <span class="p-title">🎯 Bollinger Snap</span>
+          <span class="p-sub">BB(20,2) Reversal | Akurat</span>
+        </button>
+        <button type="button" class="preset-btn" data-preset="breakout" onclick="applyPreset('breakout')">
+          <span class="p-title">🚀 Channel Breakout</span>
+          <span class="p-sub">Donchian 20s | Tegas</span>
+        </button>
+      </div>
+      <div class="info-box" id="presetExpiryGuide">⏱️ Waktu Stockity: -- | Stake: --</div>
+    </div>
+
+    <div class="card">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:5px;">
+        <span style="font-weight:700; font-size:12.5px;">📝 Log Eksekusi Live</span>
+        <div style="display:flex; gap:5px;">
+          <button type="button" class="btn btn-outline btn-sm" style="width:auto; color:var(--buy); border-color:var(--buy);" onclick="manualTestOrder('BUY')">Tes ↑</button>
+          <button type="button" class="btn btn-outline btn-sm" style="width:auto; color:var(--sell); border-color:var(--sell);" onclick="manualTestOrder('SELL')">Tes ↓</button>
+        </div>
+      </div>
+      <div class="log-box" id="logBox">Menunggu aktivitas...</div>
+    </div>
+  </div>
+
+  <!-- ==================== TAB 2: SETTING BOT & MARTINGALE ==================== -->
+  <div id="tab-settings" class="tab-panel">
+    <div class="card">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:4px;">
+        <span style="font-weight:700; color:var(--accent); font-size:13px;">🧬 Manajemen Modal & Martingale</span>
+        <span class="pill" id="martiStatusBadge">Flat Stake</span>
+      </div>
+      <div class="row-input">
+        <span>🔄 Mode Martingale</span>
+        <select id="cfgMartiMode" onchange="onMartiChange()" style="width:140px; text-align:left;">
+          <option value="off" selected>Nonaktif (Flat)</option>
+          <option value="on">Aktif (Kompensasi)</option>
+        </select>
+      </div>
+      <div class="row-input">
+        <span id="lblBaseStake">💵 Modal Awal (Rp, 0=Auto)</span>
+        <input type="number" id="cfgBaseStake" value="0" onchange="onMartiChange()" />
+      </div>
+      <div class="row-input">
+        <span>📈 Pengali Martingale (%)</span>
+        <input type="number" id="cfgMartiMult" min="105" max="500" value="220" onchange="onMartiChange()" />
+      </div>
+      <div class="row-input">
+        <span>🧱 Maksimal Level Martingale</span>
+        <input type="number" id="cfgMartiMax" min="1" max="8" value="2" onchange="onMartiChange()" />
+      </div>
+      <div class="row-input">
+        <span>🛡️ Jika Max Martingale SL</span>
+        <select id="cfgMartiAction" onchange="onMartiChange()" style="width:145px; text-align:left;">
+          <option value="stop" selected>Stop Bot & Reset</option>
+          <option value="reset">Reset ke Awal (Lanjut)</option>
+        </select>
+      </div>
+      <div class="info-box" id="martiPreviewBox">📊 Mode Flat aktif.</div>
+    </div>
+
+    <div class="card">
+      <div style="font-weight:700; margin-bottom:5px; color:var(--accent); font-size:13px;">⚙️ Parameter Indikator & Pengaman</div>
+      <div class="row-input">
+        <span>🧠 Mesin Sinyal</span>
+        <select id="cfgStratMode" onchange="onManualInput()" style="width:148px; text-align:left;">
+          <option value="ema_rsi" selected>EMA(5/13) + RSI(7)</option>
+          <option value="impulse">Tick Impulse Adaptif</option>
+          <option value="bollinger">Bollinger Snap (20,2)</option>
+          <option value="breakout">Channel Breakout</option>
+        </select>
+      </div>
+      <div class="row-input">
+        <span>⚡ Sensitivitas Sinyal (1–10)</span>
+        <input type="number" id="cfgSens" min="1" max="10" value="5" onchange="onManualInput()" />
+      </div>
+      <div class="row-input">
+        <span>💰 Minimal Payout (%)</span>
+        <input type="number" id="cfgPayout" min="50" max="99" value="80" onchange="onManualInput()" />
+      </div>
+      <div class="row-input">
+        <span>🔄 Sync Waktu Stockity</span>
+        <select id="cfgAutoSyncExp" onchange="onManualInput()" style="width:140px; text-align:left;">
+          <option value="on" selected>Otomatis (Jam Waktu)</option>
+          <option value="off">Manual Cooldown</option>
+        </select>
+      </div>
+      <div class="row-input">
+        <span>⏳ Cooldown Manual (detik)</span>
+        <input type="number" id="cfgCd" min="5" max="900" value="62" onchange="onManualInput()" />
+      </div>
+      <div class="row-input">
+        <span id="lblTp">🏆 Auto Take-Profit (Rp)</span>
+        <input type="number" id="cfgTp" value="50000" onchange="onManualInput()" />
+      </div>
+      <div class="row-input">
+        <span id="lblSl">🛑 Auto Stop-Loss (Rp)</span>
+        <input type="number" id="cfgSl" value="40000" onchange="onManualInput()" />
+      </div>
+      <div class="row-input">
+        <span id="lblLock">🔒 Profit-Lock Drawdown (Rp)</span>
+        <input type="number" id="cfgLock" value="20000" onchange="onManualInput()" />
+      </div>
+      <div class="row-input">
+        <span>💥 Max Loss Beruntun (Flat)</span>
+        <input type="number" id="cfgConsec" min="1" max="20" value="2" onchange="onManualInput()" />
+      </div>
+      <div class="row-input">
+        <span>🧪 Kuota Akun Demo (10–15x)</span>
+        <input type="number" id="cfgDemoLimit" min="10" max="15" value="12" onchange="onDemoLimitChange()" />
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== TAB 3: LOG SESI SELESAI ==================== -->
+  <div id="tab-sessions" class="tab-panel">
+    <div class="card">
+      <div style="display:flex; justify-content:space-between; align-items:center;">
+        <span style="font-weight:700; color:var(--accent); font-size:13px;">📊 Riwayat Sesi Selesai</span>
+        <button type="button" style="background:transparent;border:none;color:var(--sell);font-size:11px;font-weight:700;cursor:pointer;" onclick="clearSessions()">Hapus Semua</button>
+      </div>
+      <div id="sessionListBox" style="font-size:11.5px; color:var(--muted); margin-top:7px;">Belum ada sesi selesai.</div>
+    </div>
+  </div>
+
+  <!-- ==================== TAB 4: TEMA, AKUN IB & RESET ==================== -->
+  <div id="tab-theme" class="tab-panel">
+    <div class="card">
+      <div style="font-weight:700; margin-bottom:5px; color:var(--accent); font-size:13px;">🎨 Tema Tampilan</div>
+      <div class="row-input">
+        <span>Pilih Tema Warna</span>
+        <select id="cfgTheme" onchange="applyTheme()" style="width:145px; text-align:left;">
+          <option value="cyber">Cyber Neon</option>
+          <option value="pastel">Cat Pastel</option>
+          <option value="gold">Gold Executive</option>
+          <option value="amoled">AMOLED Black</option>
+        </select>
+      </div>
+    </div>
+
+    <div class="card">
+      <div style="font-weight:700; margin-bottom:5px; color:var(--accent); font-size:13px;">👤 Status Lisensi Member IB</div>
+      <div style="font-size:11.5px; color:var(--muted); line-height:1.45;" id="profileLicSummary">Belum terverifikasi.</div>
+      <button type="button" class="btn btn-outline" style="margin-top:8px; margin-bottom:0;" onclick="logoutLicense()">🔄 Ganti Email / ID Akun IB</button>
+    </div>
+
+    <div class="card">
+      <div style="font-weight:700; margin-bottom:5px; color:var(--sell); font-size:13px;">⚠️ Reset Data & Pengaturan</div>
+      <button type="button" class="btn btn-outline" onclick="resetDefaultSettings()">🔄 Reset Pengaturan ke Bawaan</button>
+      <button type="button" class="btn btn-danger" style="margin-bottom:0;" onclick="resetFactoryAll()">🗑️ Reset Total (Hapus Semua Data & Sesi)</button>
+    </div>
+  </div>
+
+  <!-- ==================== NAVIGASI TAB BAWAH ==================== -->
+  <div class="bottom-tabs" id="tabBarPreAuth">
+    <button type="button" class="tab-btn active" id="nav-auth" onclick="switchTab('auth')">
+      <span class="ico">🔑</span><span>Aktivasi IB</span>
+    </button>
+    <button type="button" class="tab-btn" onclick="setSheet('mini')">
+      <span class="ico">📈</span><span>Lihat Chart</span>
+    </button>
+  </div>
+
+  <div class="bottom-tabs" id="tabBarMain" style="display:none;">
+    <button type="button" class="tab-btn active" id="nav-bot" onclick="switchTab('bot')">
+      <span class="ico">🐱</span><span>Bot</span>
+    </button>
+    <button type="button" class="tab-btn" id="nav-settings" onclick="switchTab('settings')">
+      <span class="ico">⚙️</span><span>Setting</span>
+    </button>
+    <button type="button" class="tab-btn" id="nav-sessions" onclick="switchTab('sessions')">
+      <span class="ico">📊</span><span>Riwayat</span>
+    </button>
+    <button type="button" class="tab-btn" id="nav-theme" onclick="switchTab('theme')">
+      <span class="ico">🎨</span><span>Tema/Reset</span>
+    </button>
+    <button type="button" class="tab-btn" onclick="setSheet('mini')">
+      <span class="ico">📈</span><span>Full Chart</span>
+    </button>
+  </div>
+</div>
+
+<!-- MODAL DETAIL SESI -->
+<div class="modal-bg" id="sessionModal" onclick="if(event.target===this) closeSessionModal()">
+  <div class="modal-box">
+    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+      <strong style="color:var(--accent); font-size:14px;" id="modalTitle">Detail Sesi</strong>
+      <button type="button" onclick="closeSessionModal()" style="background:var(--sell);color:#fff;border:none;border-radius:7px;padding:4px 10px;font-weight:700;">Tutup</button>
+    </div>
+    <div id="modalContent" style="font-size:11.5px; line-height:1.5;"></div>
+  </div>
+</div>
+
+<script>
+  const WHITELIST_URL = "https://raw.githubusercontent.com/zgmzdiana/SiKucingStockity-v3/main/whitelist.json";
+  let ibRegisterUrl = "https://stockity-invitefriend.com/auth?invite_code401e0dd8303e9c80f2b5623e959ba060#SignUp";
+
+  const PRESETS = {
+    ema_rsi:   { name: "EMA + RSI Scalper", strat: "ema_rsi",   sens: 6, payout: 80, cd: 62, tpUsd: 25, slUsd: 15, lockUsd: 10, tpIdr: 50000, slIdr: 40000, lockIdr: 20000, consec: 2 },
+    impulse:   { name: "Tick Impulse Pro",  strat: "impulse",   sens: 6, payout: 80, cd: 62, tpUsd: 35, slUsd: 20, lockUsd: 15, tpIdr: 60000, slIdr: 40000, lockIdr: 20000, consec: 2 },
+    bollinger: { name: "Bollinger Snap",    strat: "bollinger", sens: 5, payout: 80, cd: 62, tpUsd: 30, slUsd: 15, lockUsd: 12, tpIdr: 50000, slIdr: 35000, lockIdr: 18000, consec: 2 },
+    breakout:  { name: "Channel Breakout",  strat: "breakout",  sens: 5, payout: 82, cd: 62, tpUsd: 50, slUsd: 25, lockUsd: 20, tpIdr: 75000, slIdr: 45000, lockIdr: 25000, consec: 2 }
+  };
+
+  let sheetMode = 'half';
+  let isAuthorized = false;
+  let detectedBrokerUid = "";
+  let brokerExpirySec = 60;
+  let brokerExpiryLabel = "1m";
+  let brokerStakeAmt = 0;
+  let domButtonsReady = false;
+
+  let activeAccountType = 'UNKNOWN';
+  let demoTradesUsed = 0;
+  let serverDemoCap = null;
+  let activePreset = 'ema_rsi';
+
+  const CURRENCY_META = {
+    USD: { sym: '$', dec: 2, scale: 1, minStake: 1, step: 1, minDiff: 0.05 },
+    EUR: { sym: '€', dec: 2, scale: 1, minStake: 1, step: 1, minDiff: 0.05 },
+    GBP: { sym: '£', dec: 2, scale: 1, minStake: 1, step: 1, minDiff: 0.05 },
+    SGD: { sym: 'S$', dec: 2, scale: 1.35, minStake: 1, step: 1, minDiff: 0.05 },
+    AUD: { sym: 'A$', dec: 2, scale: 1.5, minStake: 1, step: 1, minDiff: 0.05 },
+    BRL: { sym: 'R$', dec: 2, scale: 5, minStake: 5, step: 1, minDiff: 0.2 },
+    MYR: { sym: 'RM', dec: 2, scale: 4.5, minStake: 5, step: 1, minDiff: 0.2 },
+    INR: { sym: '₹', dec: 2, scale: 80, minStake: 70, step: 10, minDiff: 2 },
+    THB: { sym: '฿', dec: 2, scale: 35, minStake: 30, step: 5, minDiff: 1 },
+    PHP: { sym: '₱', dec: 2, scale: 55, minStake: 50, step: 10, minDiff: 2 },
+    MXN: { sym: 'Mex$', dec: 2, scale: 20, minStake: 20, step: 5, minDiff: 0.5 },
+    JPY: { sym: '¥', dec: 0, scale: 150, minStake: 100, step: 50, minDiff: 5 },
+    NGN: { sym: '₦', dec: 0, scale: 1500, minStake: 1000, step: 100, minDiff: 20 },
+    IDR: { sym: 'Rp ', dec: 0, scale: 15000, minStake: 14000, step: 500, minDiff: 100 },
+    VND: { sym: '₫', dec: 0, scale: 25000, minStake: 20000, step: 1000, minDiff: 500 }
+  };
+
+  let activeCurrency = 'IDR';
+  let savedRiskByCurr = {
+    USD: { tp: 25, sl: 15, lock: 10 },
+    IDR: { tp: 50000, sl: 40000, lock: 20000 }
+  };
+
+  let running = false;
+  let startBalance = null, lastBalance = null;
+  let settledPnl = 0, peakProfit = 0;
+  let wins = 0, losses = 0, consecLoss = 0;
+  let cooldownUntil = 0;
+
+  // Rolling 1-second candle closes + raw ticks for multi-decimal indicators
+  let tickBuf = [];
+  let secBars = [];
+  let currentSecBucket = 0;
+  let currentSecClose = 0;
+
+  let sessionBaseStake = 0;
+  let martiStep = 0;
+  let currentTargetStake = 0;
+
+  let pendingTrade = null;
+  let observedBal = null;
+  let balStableSince = 0;
+
+  let currentSession = null;
+  let sessionHistory = [];
+
+  function setSheet(mode) {
+    if (window.AndroidUI) AndroidUI.setSheetMode(mode);
+    onSheetModeChanged(mode);
+  }
+
+  function cycleSheetMode() {
+    if (sheetMode === 'mini') setSheet('half');
+    else if (sheetMode === 'half') setSheet('full');
+    else setSheet('mini');
+  }
+
+  window.onSheetModeChanged = function(mode) {
+    sheetMode = mode;
+    document.body.classList.toggle('mode-mini', mode === 'mini');
+    document.getElementById('miniStrip').style.display = (mode === 'mini') ? 'flex' : 'none';
+    ['mini', 'half', 'full'].forEach(m => {
+      const b = document.getElementById('sb-' + m);
+      if (b) b.classList.toggle('active', m === mode);
+    });
+  };
+
+  function getCurrMeta(code) {
+    const c = (code || activeCurrency || 'IDR').toUpperCase();
+    return CURRENCY_META[c] || { sym: c + ' ', dec: 2, scale: 1, minStake: 1, step: 1, minDiff: 0.05 };
+  }
+
+  function defaultRiskForCurrency(code, usdBase) {
+    const c = (code || 'IDR').toUpperCase();
+    if (c === 'IDR') {
+      if (usdBase === 25) return 50000;
+      if (usdBase === 15) return 40000;
+      if (usdBase === 10) return 20000;
+    }
+    const m = getCurrMeta(c);
+    const raw = usdBase * m.scale;
+    return m.step >= 10 ? Math.round(raw / m.step) * m.step : Math.round(raw);
+  }
+
+  function getDemoMaxLimit() {
+    if (typeof serverDemoCap === 'number' && serverDemoCap >= 10 && serverDemoCap <= 15) {
+      return serverDemoCap;
+    }
+    const raw = +document.getElementById('cfgDemoLimit').value || 12;
+    return Math.max(10, Math.min(15, Math.round(raw)));
+  }
+
+  function updateDemoQuotaUI() {
+    const maxDemo = getDemoMaxLimit();
+    document.getElementById('cfgDemoLimit').value = maxDemo;
+    const sisa = Math.max(0, maxDemo - demoTradesUsed);
+    const banner = document.getElementById('accountModeBanner');
+    const modeTxt = document.getElementById('accountModeText');
+    const quotaBadge = document.getElementById('demoQuotaBadge');
+
+    if (activeAccountType === 'REAL') {
+      banner.classList.add('real');
+      modeTxt.innerText = "💎 AKUN REAL AKTIF";
+      quotaBadge.innerText = "Trading Tanpa Batas";
+    } else if (activeAccountType === 'DEMO') {
+      banner.classList.remove('real');
+      modeTxt.innerText = "🧪 AKUN DEMO (UJI COBA)";
+      quotaBadge.innerText = `Sisa Kuota: ${sisa}/${maxDemo}x`;
+    } else {
+      banner.classList.remove('real');
+      modeTxt.innerText = "🧪 MODE AKUN: DETEKSI...";
+      quotaBadge.innerText = `Kuota Demo: ${sisa}/${maxDemo}x`;
+    }
+  }
+
+  function onDemoLimitChange() {
+    const clamped = Math.max(10, Math.min(15, Math.round(+document.getElementById('cfgDemoLimit').value || 12)));
+    document.getElementById('cfgDemoLimit').value = clamped;
+    updateDemoQuotaUI();
+    saveAllConfig();
+  }
+
+  function switchTab(tabName) {
+    if (!isAuthorized && tabName !== 'auth') tabName = 'auth';
+    document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
+    document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+    const panel = document.getElementById('tab-' + tabName);
+    if (panel) panel.classList.add('active');
+    const nav = document.getElementById('nav-' + tabName);
+    if (nav) nav.classList.add('active');
+  }
+
+  function updateLicenseUI(ok, message) {
+    isAuthorized = ok;
+    const badge = document.getElementById('licBadge');
+    const info = document.getElementById('licInfoText');
+    const prof = document.getElementById('profileLicSummary');
+    const barPre = document.getElementById('tabBarPreAuth');
+    const barMain = document.getElementById('tabBarMain');
+
+    if (ok) {
+      badge.innerText = "Terverifikasi ✅";
+      badge.style.color = "var(--buy)";
+      info.innerText = message;
+      prof.innerText = message;
+      barPre.style.display = 'none';
+      barMain.style.display = 'flex';
+      if (document.getElementById('tab-auth').classList.contains('active')) {
+        switchTab('bot');
+      }
+    } else {
+      badge.innerText = "Terkunci 🔒";
+      badge.style.color = "var(--sell)";
+      info.innerText = message;
+      prof.innerText = message;
+      if (running) stopBotWithReason("Lisensi tidak aktif");
+      barMain.style.display = 'none';
+      barPre.style.display = 'flex';
+      switchTab('auth');
+    }
+  }
+
+  async function verifyLicense(manualClick) {
+    const emailIn = (document.getElementById('licEmail').value || '').trim().toLowerCase();
+    const idIn = (document.getElementById('licId').value || '').trim();
+    saveAllConfig();
+
+    if (!emailIn || !idIn) {
+      updateLicenseUI(false, "Masukkan Email & ID Akun Stockity yang terdaftar di jaringan IB.");
+      return false;
+    }
+
+    if (manualClick) {
+      document.getElementById('licInfoText').innerText = "⏳ Memeriksa keanggotaan IB Stockity...";
+    }
+
+    try {
+      const resp = await fetch(`${WHITELIST_URL}?t=${Date.now()}`, { cache: "no-store" });
+      if (!resp.ok) throw new Error("Gagal memuat whitelist");
+      const data = await resp.json();
+      if (data.ib_link) ibRegisterUrl = data.ib_link;
+      if (typeof data.demo_max_trades === 'number') {
+        serverDemoCap = Math.max(10, Math.min(15, Math.round(data.demo_max_trades)));
+        document.getElementById('cfgDemoLimit').value = serverDemoCap;
+        updateDemoQuotaUI();
+      }
+      const members = Array.isArray(data.members) ? data.members : [];
+      const match = members.find(m =>
+        String(m.id || '').trim() === idIn &&
+        String(m.email || '').trim().toLowerCase() === emailIn
+      );
+
+      if (!match) {
+        updateLicenseUI(false, `❌ Email / ID (${idIn}) belum terdaftar di referral IB Stockity (${data.contact || '@SiKucingAdmST'}).`);
+        return false;
+      }
+
+      if (match.exp) {
+        const expDate = new Date(match.exp + "T23:59:59");
+        if (!isNaN(expDate.getTime()) && new Date() > expDate) {
+          updateLicenseUI(false, `⚠️ Masa aktif lisensi ID ${idIn} habis pada ${match.exp}.`);
+          return false;
+        }
+      }
+
+      if (detectedBrokerUid && detectedBrokerUid !== idIn) {
+        updateLicenseUI(false, `⚠️ ID akun Stockity (${detectedBrokerUid}) berbeda dengan ID lisensi (${idIn})!`);
+        return false;
+      }
+
+      const labelName = match.name ? ` (${match.name})` : "";
+      const expLabel = match.exp ? ` | Berlaku s/d ${match.exp}` : "";
+      updateLicenseUI(true, `✅ Member IB Aktif: ID ${idIn}${labelName}${expLabel}`);
+      if (manualClick) addLog(`🔑 Lisensi IB aktif untuk ID ${idIn}${labelName}`);
+      return true;
+    } catch (e) {
+      updateLicenseUI(false, "⚠️ Gagal terhubung ke server lisensi. Periksa koneksi internet.");
+      return false;
+    }
+  }
+
+  function logoutLicense() {
+    if (running) stopBotWithReason("Ganti akun IB");
+    updateLicenseUI(false, "Masukkan Email & ID Akun Stockity baru untuk verifikasi.");
+  }
+
+  function openIbRegister() {
+    if (window.AndroidUI) AndroidUI.openCustomUrl(ibRegisterUrl);
+  }
+
+  function roundStakeForCurrency(raw) {
+    const m = getCurrMeta(activeCurrency);
+    if (m.dec === 0) return Math.max(m.minStake, Math.round(raw / m.step) * m.step);
+    return Math.max(m.minStake, Math.round(raw * 100) / 100);
+  }
+
+  function buildMartingaleLadder(base, multPct, maxLv) {
+    const mult = Math.max(105, Math.min(500, multPct)) / 100;
+    const steps = [base];
+    let cur = base;
+    for (let i = 1; i <= maxLv; i++) {
+      cur = roundStakeForCurrency(cur * mult);
+      steps.push(cur);
+    }
+    return steps;
+  }
+
+  function updateMartiPreview() {
+    const mode = document.getElementById('cfgMartiMode').value;
+    const multPct = Math.max(105, Math.min(500, +document.getElementById('cfgMartiMult').value || 220));
+    const maxLv = Math.max(1, Math.min(8, +document.getElementById('cfgMartiMax').value || 2));
+    const manualBase = +document.getElementById('cfgBaseStake').value || 0;
+    const m = getCurrMeta(activeCurrency);
+    const sampleBase = manualBase > 0 ? manualBase : (brokerStakeAmt > 0 ? brokerStakeAmt : m.minStake);
+
+    const badge = document.getElementById('martiStatusBadge');
+    const box = document.getElementById('martiPreviewBox');
+
+    if (mode !== 'on') {
+      badge.innerText = "Flat Stake";
+      badge.style.color = "var(--muted)";
+      box.innerText = `📊 Mode Flat: Setiap order tetap ${formatMoney(sampleBase, false)}.`;
+      return;
+    }
+
+    badge.innerText = running ? `Aktif (Lv.${martiStep}/${maxLv})` : `Marti ${multPct}% (Max ${maxLv}x)`;
+    badge.style.color = "var(--accent)";
+    const ladder = buildMartingaleLadder(sampleBase, multPct, maxLv);
+    const totalRisk = ladder.reduce((a, b) => a + b, 0);
+    const labels = ladder.map((v, idx) => idx === 0 ? `Awal ${formatMoney(v, false)}` : `Lv.${idx} ${formatMoney(v, false)}`);
+    box.innerHTML = `📊 <strong>Tangga:</strong> ${labels.join(' &rarr; ')}<br>🛡️ <strong>Total Risiko Max:</strong> ${formatMoney(totalRisk, false)}`;
+  }
+
+  function onMartiChange() {
+    updateMartiPreview();
+    saveAllConfig();
+  }
+
+  function formatMoney(val, showPlus) {
+    const sign = val < 0 ? "-" : (showPlus && val > 0 ? "+" : "");
+    const abs = Math.abs(val);
+    const m = getCurrMeta(activeCurrency);
+    if (m.dec === 0) return `${sign}${m.sym}${Math.round(abs).toLocaleString('id-ID')}`;
+    return `${sign}${m.sym}${abs.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+  }
+
+  function ensureRiskBucket(code) {
+    const c = (code || 'IDR').toUpperCase();
+    if (!savedRiskByCurr[c]) {
+      const p = PRESETS[activePreset] || PRESETS.ema_rsi;
+      savedRiskByCurr[c] = {
+        tp: defaultRiskForCurrency(c, p.tpUsd),
+        sl: defaultRiskForCurrency(c, p.slUsd),
+        lock: defaultRiskForCurrency(c, p.lockUsd)
+      };
+    }
+    return savedRiskByCurr[c];
+  }
+
+  function syncCurrencyUI(newCurr, currentBal) {
+    const target = (newCurr || '').toUpperCase().trim();
+    if (!/^[A-Z]{3}$/.test(target) || target === activeCurrency) return;
+
+    const prevBucket = ensureRiskBucket(activeCurrency);
+    prevBucket.tp = +document.getElementById('cfgTp').value || prevBucket.tp;
+    prevBucket.sl = +document.getElementById('cfgSl').value || prevBucket.sl;
+    prevBucket.lock = +document.getElementById('cfgLock').value || prevBucket.lock;
+
+    activeCurrency = target;
+    const nextBucket = ensureRiskBucket(activeCurrency);
+    const symLbl = getCurrMeta(activeCurrency).sym.trim();
+
+    document.getElementById('balLabel').innerText = `SISA SALDO (${activeCurrency})`;
+    document.getElementById('lblBaseStake').innerText = `💵 Modal Awal (${symLbl}, 0=Auto)`;
+    document.getElementById('lblTp').innerText = `🏆 Auto Take-Profit (${symLbl})`;
+    document.getElementById('lblSl').innerText = `🛑 Auto Stop-Loss (${symLbl})`;
+    document.getElementById('lblLock').innerText = `🔒 Profit-Lock Drawdown (${symLbl})`;
+    document.getElementById('cfgTp').value = nextBucket.tp;
+    document.getElementById('cfgSl').value = nextBucket.sl;
+    document.getElementById('cfgLock').value = nextBucket.lock;
+
+    if (!running && currentBal >= 0) {
+      startBalance = currentBal;
+      settledPnl = 0;
+      peakProfit = 0;
+      pendingTrade = null;
+    }
+    updateMartiPreview();
+    saveAllConfig();
+  }
+
+  function addLog(msg) {
+    const box = document.getElementById('logBox');
+    const t = new Date().toLocaleTimeString();
+    box.innerHTML = `[${t}] ${msg}<br>` + box.innerHTML;
+    if (currentSession) currentSession.logs.push(`[${t}] ${msg}`);
+  }
+
+  function updatePresetUI() {
+    document.querySelectorAll('.preset-btn').forEach(btn => {
+      btn.classList.toggle('active', btn.dataset.preset === activePreset);
+    });
+    const badge = document.getElementById('activePresetBadge');
+    const guide = document.getElementById('presetExpiryGuide');
+    const activeOrderAmt = running && currentTargetStake > 0 ? currentTargetStake : brokerStakeAmt;
+    const stakeInfo = activeOrderAmt > 0 ? ` | Stake: ${formatMoney(activeOrderAmt, false)}` : "";
+    badge.innerText = (activePreset && PRESETS[activePreset]) ? PRESETS[activePreset].name : 'Custom';
+    guide.innerText = `⏱️ Waktu Stockity: ${brokerExpiryLabel} (~${brokerExpirySec}s)${stakeInfo}`;
+  }
+
+  function applyPreset(key) {
+    const p = PRESETS[key];
+    if (!p) return;
+    activePreset = key;
+    document.getElementById('cfgStratMode').value = p.strat;
+    document.getElementById('cfgSens').value = p.sens;
+    document.getElementById('cfgPayout').value = p.payout;
+    document.getElementById('cfgCd').value = p.cd;
+    document.getElementById('cfgConsec').value = p.consec;
+
+    savedRiskByCurr.USD = { tp: p.tpUsd, sl: p.slUsd, lock: p.lockUsd };
+    savedRiskByCurr.IDR = { tp: p.tpIdr, sl: p.slIdr, lock: p.lockIdr };
+    const curB = ensureRiskBucket(activeCurrency);
+    document.getElementById('cfgTp').value = curB.tp;
+    document.getElementById('cfgSl').value = curB.sl;
+    document.getElementById('cfgLock').value = curB.lock;
+
+    updatePresetUI();
+    saveAllConfig();
+    addLog(`🎛️ Strategi [${p.name}] aktif`);
+  }
+
+  function onManualInput() {
+    activePreset = 'custom';
+    const b = ensureRiskBucket(activeCurrency);
+    b.tp = +document.getElementById('cfgTp').value || b.tp;
+    b.sl = +document.getElementById('cfgSl').value || b.sl;
+    b.lock = +document.getElementById('cfgLock').value || b.lock;
+    updatePresetUI();
+    saveAllConfig();
+  }
+
+  function applyTheme() {
+    const th = document.getElementById('cfgTheme').value;
+    document.body.setAttribute('data-theme', th === 'cyber' ? '' : th);
+    saveAllConfig();
+  }
+
+  function resetDefaultSettings() {
+    if (running) stopBotWithReason("Reset pengaturan bawaan");
+    document.getElementById('cfgTheme').value = 'cyber';
+    applyTheme();
+    document.getElementById('cfgMartiMode').value = 'off';
+    document.getElementById('cfgBaseStake').value = 0;
+    document.getElementById('cfgMartiMult').value = 220;
+    document.getElementById('cfgMartiMax').value = 2;
+    document.getElementById('cfgMartiAction').value = 'stop';
+    document.getElementById('cfgAutoSyncExp').value = 'on';
+    applyPreset('ema_rsi');
+    updateMartiPreview();
+    updateDemoQuotaUI();
+    saveAllConfig();
+    alert("✅ Pengaturan dikembalikan ke setelan awal!");
+  }
+
+  function resetFactoryAll() {
+    if (!confirm("Yakin hapus SEMUA data aplikasi (riwayat sesi, settingan, & login IB)?")) return;
+    if (running) stopBotWithReason("Reset total aplikasi");
+    sessionHistory = [];
+    renderSessions();
+    document.getElementById('licEmail').value = '';
+    document.getElementById('licId').value = '';
+    resetDefaultSettings();
+    saveAllConfig();
+    updateLicenseUI(false, "Data aplikasi direset. Masukkan Email & ID Akun Stockity.");
+  }
+
+  function saveAllConfig() {
+    const curTp = +document.getElementById('cfgTp').value;
+    const curSl = +document.getElementById('cfgSl').value;
+    const curLock = +document.getElementById('cfgLock').value;
+    const curB = ensureRiskBucket(activeCurrency);
+    curB.tp = curTp; curB.sl = curSl; curB.lock = curLock;
+
+    const cfg = {
+      licEmail: (document.getElementById('licEmail').value || '').trim(),
+      licId: (document.getElementById('licId').value || '').trim(),
+      demoTradesUsed,
+      demoLimit: getDemoMaxLimit(),
+      preset: activePreset,
+      currency: activeCurrency,
+      theme: document.getElementById('cfgTheme').value,
+      martiMode: document.getElementById('cfgMartiMode').value,
+      baseStake: +document.getElementById('cfgBaseStake').value || 0,
+      martiMult: Math.max(105, Math.min(500, +document.getElementById('cfgMartiMult').value || 220)),
+      martiMax: Math.max(1, Math.min(8, +document.getElementById('cfgMartiMax').value || 2)),
+      martiAction: document.getElementById('cfgMartiAction').value,
+      stratMode: document.getElementById('cfgStratMode').value,
+      sens: Math.max(1, Math.min(10, +document.getElementById('cfgSens').value || 5)),
+      payout: +document.getElementById('cfgPayout').value || 80,
+      autoSyncExp: document.getElementById('cfgAutoSyncExp').value,
+      cd: +document.getElementById('cfgCd').value || 62,
+      riskByCurr: savedRiskByCurr,
+      consec: +document.getElementById('cfgConsec').value || 2,
+      sessions: sessionHistory
+    };
+    if (window.AndroidUI) AndroidUI.saveConfig(JSON.stringify(cfg));
+    return { ...cfg, tp: curTp, sl: curSl, lock: curLock };
+  }
+
+  function renderSessions() {
+    const box = document.getElementById('sessionListBox');
+    if (!sessionHistory.length) { box.innerHTML = "Belum ada sesi selesai."; return; }
+    box.innerHTML = sessionHistory.map((s, idx) => {
+      const col = s.net >= 0 ? "var(--buy)" : "var(--sell)";
+      return `<div class="sess-item" onclick="openSessionModal(${idx})">
+        <div>
+          <strong style="color:var(--text);">${s.dateStr}</strong><br>
+          <span style="font-size:10.5px;">${s.preset} | ${s.wins}W-${s.losses}L (${s.wr}%)</span>
+        </div>
+        <div style="text-align:right;">
+          <strong style="color:${col};">${s.netFormatted}</strong><br>
+          <span style="font-size:10px;color:var(--accent);">Detail &rsaquo;</span>
+        </div>
+      </div>`;
+    }).join('');
+  }
+
+  function openSessionModal(idx) {
+    const s = sessionHistory[idx];
+    if (!s) return;
+    document.getElementById('modalTitle').innerText = `Sesi ${s.dateStr}`;
+    const col = s.net >= 0 ? "var(--buy)" : "var(--sell)";
+    document.getElementById('modalContent').innerHTML = `
+      <div style="background:var(--bg);padding:9px;border-radius:9px;margin-bottom:9px;">
+        <div><strong>Strategi:</strong> ${s.preset} (${s.currency})</div>
+        <div><strong>Saldo Awal &rarr; Akhir:</strong> ${s.startBalStr} &rarr; ${s.endBalStr}</div>
+        <div><strong>Net Profit:</strong> <span style="color:${col};font-weight:700;">${s.netFormatted}</span></div>
+        <div><strong>Winrate:</strong> ${s.wins}W - ${s.losses}L (${s.wr}%)</div>
+        <div><strong>Alasan Berhenti:</strong> ${s.reason}</div>
+      </div>
+      <div style="font-weight:700;margin-bottom:4px;color:var(--accent);">Catatan Transaksi:</div>
+      <div style="background:var(--bg);padding:8px;border-radius:8px;font-family:monospace;font-size:10.5px;max-height:220px;overflow-y:auto;">
+        ${(s.logs && s.logs.length) ? s.logs.join('<br>') : 'Tidak ada log transaksi.'}
+      </div>
+    `;
+    document.getElementById('sessionModal').style.display = 'flex';
+  }
+
+  function closeSessionModal() { document.getElementById('sessionModal').style.display = 'none'; }
+  function clearSessions() { sessionHistory = []; renderSessions(); saveAllConfig(); }
+
+  function runBrokerDiagnostics() {
+    if (window.AndroidUI) AndroidUI.runDiagnostics();
+  }
+
+  window.onDiagResult = function(raw) {
+    try {
+      const d = typeof raw === 'string' ? JSON.parse(raw) : raw;
+      addLog(`🔍 Diagnostik: WS=${d.ws ? 'OK' : 'DOM'} | Tombol ↑=${d.upBtn ? 'OK' : 'X'} ↓=${d.downBtn ? 'OK' : 'X'} | Input=${d.stakeInp ? 'OK' : 'X'} | Akun=${d.accType} | Waktu=${d.expLabel}(${d.expSec}s)`);
+    } catch (e) {
+      addLog("🔍 Diagnostik gagal dibaca.");
+    }
+  };
+
+  function manualTestOrder(dir) {
+    if (!isAuthorized) return;
+    if (activeAccountType === 'REAL') {
+      if (!confirm("⚠️ Kamu sedang di AKUN REAL! Yakin mau tes klik manual " + dir + "?")) return;
+    }
+    addLog(`🧪 Mengirim tes klik ${dir === 'BUY' ? 'NAIK ↑' : 'TURUN ↓'} ke Stockity...`);
+    if (window.AndroidUI) AndroidUI.executeOrder(dir);
+  }
+
+  // ==================== TECHNICAL INDICATORS (MULTI-DECIMAL SAFE) ====================
+  function calcEMA(arr, period) {
+    if (arr.length < period) return null;
+    const k = 2 / (period + 1);
+    let ema = arr.slice(0, period).reduce((a, b) => a + b, 0) / period;
+    for (let i = period; i < arr.length; i++) {
+      ema = arr[i] * k + ema * (1 - k);
+    }
+    return ema;
+  }
+
+  function calcRSI(arr, period) {
+    if (arr.length <= period) return null;
+    let gains = 0, losses = 0;
+    for (let i = arr.length - period; i < arr.length; i++) {
+      const diff = arr[i] - arr[i - 1];
+      if (diff >= 0) gains += diff;
+      else losses -= diff;
+    }
+    if (gains + losses === 0) return 50;
+    const rs = losses === 0 ? 100 : gains / losses;
+    return 100 - (100 / (1 + rs));
+  }
+
+  function calcBollinger(arr, period, mult) {
+    if (arr.length < period) return null;
+    const slice = arr.slice(-period);
+    const mean = slice.reduce((a, b) => a + b, 0) / period;
+    const variance = slice.reduce((a, b) => a + Math.pow(b - mean, 2), 0) / period;
+    const std = Math.sqrt(variance);
+    return { mid: mean, upper: mean + mult * std, lower: mean - mult * std, std };
+  }
+
+  function evaluateSignal(cfg, price) {
+    const sens = Math.max(1, Math.min(10, cfg.sens || 5));
+    const closes = secBars.map(b => b.c);
+    if (currentSecClose > 0) closes.push(currentSecClose);
+
+    const emaFast = calcEMA(closes, 5);
+    const emaSlow = calcEMA(closes, 13);
+    const rsi7 = calcRSI(closes, 7);
+
+    // Normalized tick volatility over last 30s
+    let avgStep = 0;
+    if (tickBuf.length >= 6) {
+      let sumD = 0;
+      for (let i = 1; i < tickBuf.length; i++) sumD += Math.abs(tickBuf[i].p - tickBuf[i - 1].p);
+      avgStep = sumD / (tickBuf.length - 1);
+    }
+    const recent3s = tickBuf.filter(x => Date.now() - x.t <= 3000);
+    const impulseMove = recent3s.length >= 2 ? (price - recent3s[0].p) : 0;
+    const normImpulse = avgStep > 0 ? (impulseMove / avgStep) : 0;
+
+    const emaTag = (emaFast && emaSlow) ? (emaFast > emaSlow ? 'BULL' : 'BEAR') : '--';
+    const rsiTag = rsi7 !== null ? rsi7.toFixed(0) : '--';
+    document.getElementById('indReadout').innerText = `📊 RSI(7): ${rsiTag} | EMA: ${emaTag} | Imp: ${normImpulse.toFixed(1)}x`;
+
+    if (closes.length < 15) {
+      return { action: null, status: `⏳ Mengumpulkan candle (${closes.length}/15s)...` };
+    }
+
+    if (cfg.stratMode === 'ema_rsi') {
+      if (emaFast === null || emaSlow === null || rsi7 === null) {
+        return { action: null, status: "⏳ Menghitung EMA & RSI..." };
+      }
+      const rsiLowBuy = 50 + (10 - sens) * 0.6;
+      const rsiHighSell = 50 - (10 - sens) * 0.6;
+      if (emaFast > emaSlow && rsi7 >= rsiLowBuy && rsi7 <= 74 && impulseMove > 0) {
+        return { action: 'BUY', reason: `EMA5>13 & RSI=${rsi7.toFixed(0)}` };
+      }
+      if (emaFast < emaSlow && rsi7 <= rsiHighSell && rsi7 >= 26 && impulseMove < 0) {
+        return { action: 'SELL', reason: `EMA5<13 & RSI=${rsi7.toFixed(0)}` };
+      }
+      return { action: null, status: `🌊 Scan EMA+RSI | RSI=${rsi7.toFixed(0)} (${emaTag})` };
+    }
+
+    if (cfg.stratMode === 'impulse') {
+      const thresh = Math.max(1.4, (11 - sens) * 0.45);
+      if (avgStep <= 0) return { action: null, status: "🦀 Pasar diam (0 tick)..." };
+      if (normImpulse >= thresh) {
+        return { action: 'BUY', reason: `Impulse +${normImpulse.toFixed(1)}x` };
+      }
+      if (normImpulse <= -thresh) {
+        return { action: 'SELL', reason: `Impulse ${normImpulse.toFixed(1)}x` };
+      }
+      return { action: null, status: `🌊 Scan Impulse | ${normImpulse.toFixed(1)}x / ${thresh.toFixed(1)}x` };
+    }
+
+    if (cfg.stratMode === 'bollinger') {
+      const bb = calcBollinger(closes, 20, 2.0);
+      if (!bb || bb.std <= 0) return { action: null, status: "⏳ Menghitung Bollinger(20)..." };
+      const prevClose = closes[closes.length - 2];
+      if (prevClose <= bb.lower && price > bb.lower && (rsi7 === null || rsi7 < 42)) {
+        return { action: 'BUY', reason: `BB Lower Snap (RSI ${rsiTag})` };
+      }
+      if (prevClose >= bb.upper && price < bb.upper && (rsi7 === null || rsi7 > 58)) {
+        return { action: 'SELL', reason: `BB Upper Snap (RSI ${rsiTag})` };
+      }
+      return { action: null, status: `🎯 Scan Bollinger | RSI=${rsiTag}` };
+    }
+
+    if (cfg.stratMode === 'breakout') {
+      const lookback = closes.slice(-21, -1);
+      if (lookback.length < 15) return { action: null, status: "⏳ Mengukur Channel 20s..." };
+      const hi = Math.max(...lookback);
+      const lo = Math.min(...lookback);
+      if (hi - lo <= 0) return { action: null, status: "🦀 Range terlalu sempit..." };
+      if (price > hi && impulseMove > 0) {
+        return { action: 'BUY', reason: `Breakout High 20s` };
+      }
+      if (price < lo && impulseMove < 0) {
+        return { action: 'SELL', reason: `Breakout Low 20s` };
+      }
+      return { action: null, status: `🚀 Scan Breakout 20s | RSI=${rsiTag}` };
+    }
+
+    return { action: null, status: "📡 Memantau pasar..." };
+  }
+
+  function stopBotWithReason(reasonText) {
+    if (!running) return;
+    running = false;
+
+    if (sessionBaseStake > 0 && window.AndroidUI) AndroidUI.setBrokerStake(sessionBaseStake);
+    martiStep = 0;
+    currentTargetStake = sessionBaseStake;
+    updateMartiPreview();
+
+    const btn = document.getElementById('btnToggle');
+    btn.className = "btn btn-primary";
+    btn.innerText = "🐱 START AUTO-TRADING";
+    const btnM = document.getElementById('btnToggleMini');
+    if (btnM) { btnM.className = "btn btn-primary btn-sm"; btnM.innerText = "▶ START"; }
+
+    document.getElementById('radarText').innerText = "⏸️ Bot berhenti (Standby).";
+    document.getElementById('miniRadar').innerText = "⏸️ Standby";
+    addLog(`Bot dihentikan (${reasonText}).`);
+    if (window.AndroidUI) AndroidUI.setServiceState(false, "");
+
+    if (currentSession) {
+      const tot = wins + losses;
+      const wr = tot ? ((wins / tot) * 100).toFixed(1) : "0.0";
+      currentSession.endBalStr = lastBalance !== null ? formatMoney(lastBalance, false) : "-";
+      currentSession.wins = wins;
+      currentSession.losses = losses;
+      currentSession.wr = wr;
+      currentSession.net = settledPnl;
+      currentSession.netFormatted = formatMoney(settledPnl, true);
+      currentSession.reason = reasonText;
+      sessionHistory.unshift(currentSession);
+      if (sessionHistory.length > 25) sessionHistory.pop();
+      currentSession = null;
+      renderSessions();
+    }
+    saveAllConfig();
+  }
+
+  async function toggleBot() {
+    if (running) {
+      stopBotWithReason("Dihentikan manual");
+      return;
+    }
+
+    const valid = await verifyLicense(false);
+    if (!valid) return;
+
+    const maxDemo = getDemoMaxLimit();
+    if (activeAccountType !== 'REAL' && demoTradesUsed >= maxDemo) {
+      alert(`⚠️ Kuota Akun Demo (${maxDemo} transaksi) habis!\n\nBeralihlah ke Akun Riil di Stockity untuk melanjutkan auto-trading tanpa batas.`);
+      return;
+    }
+
+    const cfg = saveAllConfig();
+    sessionBaseStake = cfg.baseStake > 0
+      ? cfg.baseStake
+      : (brokerStakeAmt > 0 ? brokerStakeAmt : getCurrMeta(activeCurrency).minStake);
+    martiStep = 0;
+    currentTargetStake = sessionBaseStake;
+    if (window.AndroidUI) AndroidUI.setBrokerStake(sessionBaseStake);
+
+    running = true;
+    startBalance = lastBalance;
+    settledPnl = 0;
+    peakProfit = 0;
+    wins = 0; losses = 0; consecLoss = 0;
+    pendingTrade = null;
+
+    const nowStr = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+    const dStr = new Date().toLocaleDateString('id-ID', { day: '2-digit', month: 'short' }) + " " + nowStr;
+    const accTag = activeAccountType === 'REAL' ? 'REAL' : 'DEMO';
+    const stratLabel = `[${accTag}] ` + ((activePreset && PRESETS[activePreset]) ? PRESETS[activePreset].name : cfg.stratMode)
+      + (cfg.martiMode === 'on' ? ` + Marti ${cfg.martiMult}%` : '');
+    currentSession = {
+      dateStr: dStr,
+      preset: stratLabel,
+      currency: activeCurrency,
+      startBalStr: startBalance !== null ? formatMoney(startBalance, false) : "-",
+      endBalStr: "-",
+      wins: 0, losses: 0, wr: "0.0",
+      net: 0, netFormatted: formatMoney(0, false),
+      reason: "Berjalan",
+      logs: []
+    };
+
+    const btn = document.getElementById('btnToggle');
+    btn.className = "btn btn-stop";
+    btn.innerText = "🛑 STOP AUTO-TRADING";
+    const btnM = document.getElementById('btnToggleMini');
+    if (btnM) { btnM.className = "btn btn-stop btn-sm"; btnM.innerText = "🛑 STOP"; }
+
+    document.getElementById('netPnl').innerText = formatMoney(0, false);
+    document.getElementById('miniPnl').innerText = formatMoney(0, false);
+    updateMartiPreview();
+    updatePresetUI();
+    addLog(`🚀 SiKucing v3.0 mulai berburu [${accTag}] | Modal: ${formatMoney(sessionBaseStake, false)}`);
+    if (window.AndroidUI) AndroidUI.setServiceState(true, `Memantau Stockity [${accTag}]...`);
+    saveAllConfig();
+  }
+
+  window.onOrderAck = function(res) {
+    addLog("⚡ Respon tombol Stockity: " + res);
+    if (res !== 'OK_BUY' && res !== 'OK_SELL') {
+      pendingTrade = null;
+    }
+  };
+
+  window.onBrokerTick = function(price, digits, balance, pair, payout, currency, uid, expirySec, expiryLabel, stakeAmt, accountType, domReady) {
+    const now = Date.now();
+    domButtonsReady = (domReady === 1);
+
+    const domBadge = document.getElementById('domBadge');
+    domBadge.innerText = domButtonsReady ? "Tombol ↑↓: Siap ✅" : "Tombol ↑↓: Buka Chart ⚠️";
+    domBadge.style.color = domButtonsReady ? "var(--buy)" : "var(--warn)";
+
+    if (accountType && accountType !== activeAccountType) {
+      activeAccountType = accountType;
+      updateDemoQuotaUI();
+    }
+
+    if (uid && uid !== detectedBrokerUid) {
+      detectedBrokerUid = uid;
+      const idInput = document.getElementById('licId');
+      const savedId = (idInput.value || '').trim();
+      if (!savedId) {
+        idInput.value = uid;
+        saveAllConfig();
+      } else if (savedId !== uid && isAuthorized) {
+        updateLicenseUI(false, `⚠️ ID akun Stockity (${uid}) tidak cocok dengan lisensi (${savedId})!`);
+      }
+    }
+
+    if (stakeAmt > 0 && stakeAmt !== brokerStakeAmt) {
+      brokerStakeAmt = stakeAmt;
+      if (!running) updateMartiPreview();
+      updatePresetUI();
+    }
+
+    if (expirySec > 0 && (expirySec !== brokerExpirySec || expiryLabel !== brokerExpiryLabel)) {
+      brokerExpirySec = expirySec;
+      brokerExpiryLabel = expiryLabel || `${expirySec}s`;
+      updatePresetUI();
+    }
+
+    if (currency) syncCurrencyUI(currency, balance);
+
+    document.getElementById('feedStatus').innerText = `Live: ${price.toFixed(digits)} 🟢`;
+    document.getElementById('pairInfo').innerText = `${pair} (+${payout}%)`;
+    document.getElementById('miniPair').innerText = `${pair} (+${payout}%)`;
+
+    // Record ticks & 1-second candle closes
+    tickBuf.push({ t: now, p: price });
+    tickBuf = tickBuf.filter(x => now - x.t <= 30000);
+
+    const secBucket = Math.floor(now / 1000);
+    if (currentSecBucket === 0) {
+      currentSecBucket = secBucket;
+      currentSecClose = price;
+    } else if (secBucket > currentSecBucket) {
+      secBars.push({ t: currentSecBucket, c: currentSecClose });
+      if (secBars.length > 60) secBars.shift();
+      currentSecBucket = secBucket;
+      currentSecClose = price;
+    } else {
+      currentSecClose = price;
+    }
+
+    const minStep = getCurrMeta(activeCurrency).minDiff;
+
+    if (balance >= 0) {
+      if (startBalance === null) startBalance = balance;
+
+      if (observedBal === null || Math.abs(balance - observedBal) > (minStep * 0.1)) {
+        observedBal = balance;
+        balStableSince = now;
+      }
+
+      if (pendingTrade !== null) {
+        if (!pendingTrade.deducted && balance < pendingTrade.preBal - minStep) {
+          pendingTrade.deducted = true;
+          const diffDeduct = pendingTrade.preBal - balance;
+          pendingTrade.stake = (pendingTrade.knownStake > 0) ? pendingTrade.knownStake : diffDeduct;
+          pendingTrade.postStakeBal = pendingTrade.preBal - pendingTrade.stake;
+        }
+
+        if (pendingTrade.deducted && now >= pendingTrade.minEvalTime && balance > pendingTrade.postStakeBal + minStep && (now - balStableSince >= 350)) {
+          const rawProfit = balance - pendingTrade.preBal;
+          const expectedProfit = pendingTrade.stake * (pendingTrade.payout / 100);
+          const cleanWin = (rawProfit > minStep) ? rawProfit : expectedProfit;
+          settledPnl += cleanWin;
+          wins++;
+          consecLoss = 0;
+          if (settledPnl > peakProfit) peakProfit = settledPnl;
+
+          const wasMarti = martiStep > 0;
+          martiStep = 0;
+          currentTargetStake = sessionBaseStake;
+          if (sessionBaseStake > 0 && window.AndroidUI) AndroidUI.setBrokerStake(sessionBaseStake);
+          updateMartiPreview();
+          updatePresetUI();
+
+          addLog(wasMarti
+            ? `✅ WIN ${formatMoney(cleanWin, true)} | Marti sukses, reset ke ${formatMoney(sessionBaseStake, false)}`
+            : `✅ WIN ${formatMoney(cleanWin, true)}`);
+          pendingTrade = null;
+        } else if (now >= pendingTrade.deadline && (now - balStableSince >= 350)) {
+          const cleanLoss = pendingTrade.stake > 0 ? pendingTrade.stake : (pendingTrade.preBal - balance);
+          if (cleanLoss > minStep) {
+            settledPnl -= cleanLoss;
+            losses++;
+            consecLoss++;
+
+            const curCfg = saveAllConfig();
+            if (curCfg.martiMode === 'on') {
+              if (martiStep < curCfg.martiMax) {
+                martiStep++;
+                const ladder = buildMartingaleLadder(sessionBaseStake, curCfg.martiMult, curCfg.martiMax);
+                currentTargetStake = ladder[martiStep];
+                if (window.AndroidUI) AndroidUI.setBrokerStake(currentTargetStake);
+                updateMartiPreview();
+                updatePresetUI();
+                addLog(`❌ LOSS ${formatMoney(-cleanLoss, true)} | Naik Marti Lv.${martiStep}/${curCfg.martiMax} -> ${formatMoney(currentTargetStake, false)}`);
+              } else {
+                martiStep = 0;
+                currentTargetStake = sessionBaseStake;
+                if (window.AndroidUI) AndroidUI.setBrokerStake(sessionBaseStake);
+                updateMartiPreview();
+                updatePresetUI();
+                addLog(`❌ LOSS ${formatMoney(-cleanLoss, true)} | Max Marti (${curCfg.martiMax}x) SL! Reset ke ${formatMoney(sessionBaseStake, false)}`);
+                pendingTrade = null;
+                if (curCfg.martiAction === 'stop') {
+                  stopBotWithReason(`Batas Max Martingale (${curCfg.martiMax}x) terkena SL`);
+                  return;
+                }
+              }
+            } else {
+              addLog(`❌ LOSS ${formatMoney(-cleanLoss, true)}`);
+            }
+          }
+          pendingTrade = null;
+        }
+      }
+
+      lastBalance = balance;
+      document.getElementById('balNow').innerText = formatMoney(balance, false);
+      document.getElementById('netPnl').innerText = formatMoney(settledPnl, true);
+      document.getElementById('miniPnl').innerText = formatMoney(settledPnl, true);
+      document.getElementById('pnlLabel').innerText = pendingTrade !== null
+        ? `NET PROFIT (POSISI AKTIF...)`
+        : (peakProfit > 0 ? `NET PROFIT (PUNCAK ${formatMoney(peakProfit, true)})` : 'NET PROFIT (SETTLED)');
+
+      const tot = wins + losses;
+      const wr = tot ? ((wins / tot) * 100).toFixed(1) : 0;
+      document.getElementById('wrInfo').innerText = `${wins}W - ${losses}L (${wr}%)`;
+    }
+
+    const sig = evaluateSignal(saveAllConfig(), price);
+
+    if (!running || !isAuthorized) return;
+    const cfg = saveAllConfig();
+    const maxDemo = getDemoMaxLimit();
+
+    if (pendingTrade === null) {
+      if (activeAccountType !== 'REAL' && demoTradesUsed >= maxDemo) {
+        stopBotWithReason(`Kuota Akun Demo (${maxDemo} transaksi) habis! Beralih ke Akun Riil`);
+        return;
+      }
+      if (cfg.tp > 0 && settledPnl >= cfg.tp) { stopBotWithReason("Auto Take-Profit tercapai"); return; }
+      if (cfg.sl > 0 && settledPnl <= -Math.abs(cfg.sl)) { stopBotWithReason("Auto Stop-Loss terpicu"); return; }
+      if (cfg.lock > 0 && peakProfit >= (cfg.lock * 1.5) && (peakProfit - settledPnl) >= cfg.lock) {
+        stopBotWithReason(`Profit-Lock mengamankan ${formatMoney(settledPnl, true)}`);
+        return;
+      }
+      if (cfg.martiMode !== 'on' && cfg.consec > 0 && consecLoss >= cfg.consec) {
+        stopBotWithReason("Rem Loss Beruntun terpicu");
+        return;
+      }
+    }
+
+    if (now < cooldownUntil) {
+      const sisa = Math.ceil((cooldownUntil - now) / 1000);
+      const st = `⏳ Posisi berjalan (${sisa}s)...`;
+      document.getElementById('radarText').innerText = st;
+      document.getElementById('miniRadar').innerText = st;
+      return;
+    }
+
+    if (payout < cfg.payout) {
+      const st = `📉 Payout rendah (${payout}% < ${cfg.payout}%), menahan...`;
+      document.getElementById('radarText').innerText = st;
+      document.getElementById('miniRadar').innerText = st;
+      return;
+    }
+
+    if (!domButtonsReady) {
+      const st = `⚠️ Buka halaman Chart Trading Stockity di atas!`;
+      document.getElementById('radarText').innerText = st;
+      document.getElementById('miniRadar').innerText = st;
+      return;
+    }
+
+    if (!sig.action) {
+      document.getElementById('radarText').innerText = sig.status;
+      document.getElementById('miniRadar').innerText = sig.status;
+      return;
+    }
+
+    // Execute valid Stockity entry!
+    const activeExp = (cfg.autoSyncExp === 'on' && brokerExpirySec > 0) ? brokerExpirySec : Math.max(15, cfg.cd - 2);
+    const cdSec = (cfg.autoSyncExp === 'on') ? (activeExp + 3) : Math.max(cfg.cd, activeExp + 2);
+    const cdMs = cdSec * 1000;
+
+    const orderStake = currentTargetStake > 0 ? currentTargetStake : (brokerStakeAmt > 0 ? brokerStakeAmt : sessionBaseStake);
+    if (orderStake > 0 && window.AndroidUI) AndroidUI.setBrokerStake(orderStake);
+
+    cooldownUntil = now + cdMs;
+
+    if (activeAccountType !== 'REAL') {
+      demoTradesUsed++;
+      updateDemoQuotaUI();
+      saveAllConfig();
+    }
+
+    if (lastBalance !== null) {
+      pendingTrade = {
+        preBal: lastBalance,
+        postStakeBal: lastBalance,
+        knownStake: orderStake,
+        stake: orderStake,
+        payout: payout,
+        deducted: false,
+        minEvalTime: now + Math.max((activeExp - 1) * 1000, 3000),
+        deadline: now + cdMs
+      };
+    }
+
+    const lvInfo = (cfg.martiMode === 'on' && martiStep > 0) ? ` [Marti Lv.${martiStep}]` : '';
+    const demoTag = activeAccountType !== 'REAL' ? ` [Demo ${demoTradesUsed}/${maxDemo}]` : '';
+    const stakeTag = orderStake > 0 ? ` | ${formatMoney(orderStake, false)}` : "";
+    const arrow = sig.action === 'BUY' ? 'NAIK ↑' : 'TURUN ↓';
+    addLog(`⚡ ENTRY ${arrow}${lvInfo}${demoTag} (${sig.reason} | ${brokerExpiryLabel}${stakeTag})`);
+    document.getElementById('radarText').innerText = `⚡ Eksekusi ${arrow} (${sig.reason})`;
+    document.getElementById('miniRadar').innerText = `⚡ Eksekusi ${arrow}`;
+
+    if (window.AndroidUI) {
+      AndroidUI.executeOrder(sig.action);
+      AndroidUI.setServiceState(true, `Entry ${arrow}${lvInfo} @ ${price.toFixed(digits)}`);
+    }
+  };
+
+  window.onload = function() {
+    if (window.AndroidUI) {
+      try {
+        const saved = JSON.parse(AndroidUI.loadConfig());
+        if (saved.licEmail) document.getElementById('licEmail').value = saved.licEmail;
+        if (saved.licId) document.getElementById('licId').value = saved.licId;
+        if (typeof saved.demoTradesUsed === 'number') demoTradesUsed = saved.demoTradesUsed;
+        if (typeof saved.demoLimit === 'number') document.getElementById('cfgDemoLimit').value = saved.demoLimit;
+        if (saved.preset) activePreset = saved.preset;
+        if (saved.theme) { document.getElementById('cfgTheme').value = saved.theme; applyTheme(); }
+        if (saved.martiMode) document.getElementById('cfgMartiMode').value = saved.martiMode;
+        if (typeof saved.baseStake === 'number') document.getElementById('cfgBaseStake').value = saved.baseStake;
+        if (saved.martiMult) document.getElementById('cfgMartiMult').value = saved.martiMult;
+        if (saved.martiMax) document.getElementById('cfgMartiMax').value = saved.martiMax;
+        if (saved.martiAction) document.getElementById('cfgMartiAction').value = saved.martiAction;
+        if (saved.stratMode) document.getElementById('cfgStratMode').value = saved.stratMode;
+        if (saved.sens) document.getElementById('cfgSens').value = saved.sens;
+        if (saved.payout) document.getElementById('cfgPayout').value = saved.payout;
+        if (saved.autoSyncExp) document.getElementById('cfgAutoSyncExp').value = saved.autoSyncExp;
+        if (saved.cd) document.getElementById('cfgCd').value = saved.cd;
+        if (saved.riskByCurr && typeof saved.riskByCurr === 'object') {
+          savedRiskByCurr = { ...savedRiskByCurr, ...saved.riskByCurr };
+        }
+        if (saved.currency) {
+          const initCurr = String(saved.currency).toUpperCase();
+          activeCurrency = initCurr === 'IDR' ? 'USD' : 'IDR';
+          syncCurrencyUI(initCurr, -1);
+        }
+        if (saved.consec) document.getElementById('cfgConsec').value = saved.consec;
+        if (Array.isArray(saved.sessions)) {
+          sessionHistory = saved.sessions;
+          renderSessions();
+        }
+        updatePresetUI();
+        updateMartiPreview();
+        updateDemoQuotaUI();
+        if (saved.licEmail && saved.licId) verifyLicense(false);
+      } catch (e) {}
+    }
+  };
+</script>
+</body>
+</html>

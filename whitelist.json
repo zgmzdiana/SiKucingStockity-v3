@@ -1,0 +1,19 @@
+{
+  "ib_link": "https://stockity-invitefriend.com/auth?invite_code401e0dd8303e9c80f2b5623e959ba060#SignUp",
+  "contact": "@SiKucingAdmST",
+  "demo_max_trades": 12,
+  "members": [
+    {
+      "id": "184282919",
+      "email": "aldieyana42@gmail.com",
+      "name": "Aldiyana (Admin)",
+      "exp": "2099-12-31"
+    },
+    {
+      "id": "87654321",
+      "email": "member1@gmail.com",
+      "name": "Member Stockity 1",
+      "exp": "2026-12-31"
+    }
+  ]
+}
